@@ -14,3 +14,4 @@
 | F-008 | [2026-04-11-F008-open-source-foundation-roadmap.md](2026-04-11-F008-open-source-foundation-roadmap.md) | 开源标准化与产品路线基础建设 |
 | F-009 | [2026-04-11-F009-source-descriptor.md](2026-04-11-F009-source-descriptor.md) | 数据源标准格式与统一抽象 |
 | F-010 | [2026-04-11-F010-api-error-contract-i18n.md](2026-04-11-F010-api-error-contract-i18n.md) | API 错误契约、校验加固与国际化起步 |
+| F-011 | [2026-04-11-F011-port-fallback.md](2026-04-11-F011-port-fallback.md) | 服务端口自动回退与自测端口探测 |

@@ -12,10 +12,13 @@ CHECKLIST_FILE="$ARTIFACT_ROOT/checklist.md"
 CONFIG_FILE="$RUNTIME_DIR/config.yaml"
 DB_FILE="$RUNTIME_DIR/data.db"
 PORT="${TRACE_HUB_SELFTEST_PORT:-18423}"
-BASE_URL="http://127.0.0.1:${PORT}"
+PREFERRED_BASE_URL="http://127.0.0.1:${PORT}"
+BASE_URL=""
 BACKEND_LOG_FILE="$LOG_DIR/backend.log"
+BASE_URL_FILE="$RUNTIME_DIR/base-url.txt"
 
 mkdir -p "$RUNTIME_DIR" "$LOG_DIR" "$SCREENSHOT_DIR" "$RUNTIME_DIR/cache" "$RUNTIME_DIR/logs"
+rm -f "$BASE_URL_FILE"
 
 cleanup() {
   if [[ -n "${SERVER_PID:-}" ]] && kill -0 "$SERVER_PID" 2>/dev/null; then
@@ -24,11 +27,6 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
-
-if curl -sf "$BASE_URL/health" >/dev/null 2>&1; then
-  echo "Port ${PORT} already serves a running application. Stop it or set TRACE_HUB_SELFTEST_PORT first." >&2
-  exit 1
-fi
 
 cat >"$CONFIG_FILE" <<EOF
 server:
@@ -79,25 +77,30 @@ EOF
 echo "==> Building application"
 "$REPO_ROOT/scripts/build.sh"
 
-echo "==> Starting trace-hub on $BASE_URL"
+echo "==> Starting trace-hub with preferred URL $PREFERRED_BASE_URL"
 (
   cd "$REPO_ROOT"
-  TRACE_HUB_CONFIG="$CONFIG_FILE" TRACE_HUB_LOG_FILE="$BACKEND_LOG_FILE" ./trace-hub
+  TRACE_HUB_CONFIG="$CONFIG_FILE" TRACE_HUB_LOG_FILE="$BACKEND_LOG_FILE" TRACE_HUB_BASE_URL_FILE="$BASE_URL_FILE" ./trace-hub
 ) &
 SERVER_PID=$!
 
 echo "==> Waiting for health check"
 for _ in $(seq 1 30); do
-  if curl -sf "$BASE_URL/health" >/dev/null 2>&1; then
+  if [[ -f "$BASE_URL_FILE" ]]; then
+    BASE_URL="$(cat "$BASE_URL_FILE")"
+  fi
+  if [[ -n "$BASE_URL" ]] && curl -sf "$BASE_URL/health" >/dev/null 2>&1; then
     break
   fi
   sleep 1
 done
 
-if ! curl -sf "$BASE_URL/health" >/dev/null 2>&1; then
+if [[ -z "$BASE_URL" ]] || ! curl -sf "$BASE_URL/health" >/dev/null 2>&1; then
   echo "trace-hub failed to start, see $BACKEND_LOG_FILE" >&2
   exit 1
 fi
+
+echo "==> Using trace-hub at $BASE_URL"
 
 echo "==> Seeding deterministic fixture data"
 (

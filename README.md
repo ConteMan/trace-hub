@@ -63,7 +63,15 @@ cd web/frontend && pnpm dev
 ```
 
 - 前端开发服务器：http://localhost:5173（自动 proxy → 后端）
-- 后端 API：http://127.0.0.1:18423
+- 后端默认优先监听：http://127.0.0.1:18423
+
+若 `18423` 已被占用，trace-hub 会自动顺延到下一个可用端口，并在启动日志中打印实际地址。  
+若开发模式下后端没有使用默认端口，请在启动前端时指定代理目标：
+
+```bash
+cd web/frontend
+TRACE_HUB_DEV_PROXY_TARGET=http://127.0.0.1:18424 pnpm dev
+```
 
 ### 生产构建
 
@@ -75,7 +83,7 @@ cd web/frontend && pnpm dev
 ./trace-hub
 ```
 
-访问 http://127.0.0.1:18423（Gin 直接托管 SPA 静态文件）
+访问启动日志中打印的实际地址（默认优先 `http://127.0.0.1:18423`，若被占用会自动顺延）。
 
 ---
 
@@ -166,6 +174,12 @@ sources:
 ```
 
 `message` 和 `field_errors.message` 会根据 `Accept-Language` 返回中英版本。
+
+### 端口回退
+
+- `server.port` 表示首选端口，而不是唯一可用端口
+- 若首选端口被占用，服务会自动向后尝试递增端口
+- 可通过 `TRACE_HUB_PORT_FALLBACK_ATTEMPTS` 控制最多尝试次数，默认 `10`
 
 ### Events 过滤参数
 
@@ -277,7 +291,7 @@ trace-hub/
 
 ## 项目状态
 
-当前 MVP、闭环自测基础、开源标准化基础、数据源 descriptor 基础和错误契约 / i18n 基础已完成（F-001 ~ F-010）。详见 [docs/tracker.md](docs/tracker.md)。
+当前 MVP、闭环自测基础、开源标准化基础、数据源 descriptor 基础、错误契约 / i18n 基础和端口自动回退能力已完成（F-001 ~ F-011）。详见 [docs/tracker.md](docs/tracker.md)。
 
 ---
 

@@ -15,7 +15,7 @@
 
 - 建立项目级 source descriptor 规范
 - 在后端落地机器可读 registry 与统一校验
-- 对外暴露 descriptor API，作为前端和后续 F-011 的稳定基础
+- 对外暴露 descriptor API，作为前端和后续 F-012 的稳定基础
 - 保留 `config_json` 存储，不在本阶段引入数据库迁移
 
 ## 范围
@@ -72,7 +72,7 @@
 - `SourceService` 在创建和更新时会统一注入默认值并校验 `config_json`
 - `SyncService` 在 collector 执行前再次基于 descriptor 校验配置，避免脏配置直接进入同步链路
 - `Sources` 页开始读取 descriptor API，用于展示字段说明、示例配置、前置条件和常见失败
-- 文档层补齐了 descriptor 指南和 ADR，为 F-011 动态表单提供明确前提
+- 文档层补齐了 descriptor 指南和 ADR，为 F-012 动态表单提供明确前提
 
 ## 变更记录
 
