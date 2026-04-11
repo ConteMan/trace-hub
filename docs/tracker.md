@@ -1,0 +1,38 @@
+# 需求状态看板
+
+> 需求完成状态的唯一事实来源。状态变更必须在此文件同步更新。
+> 本文件只保留摘要状态和阶段信息；需求细节见 `docs/feature/`，文档治理规则见 `docs/guides/documentation.md`。
+
+---
+
+## 当前状态
+
+| 编号 | 名称 | 状态 | 完成日期 |
+| :--- | :--- | :--- | :--- |
+| F-001 | 项目骨架（Gin + SQLite + Vue） | done | 2026-04-01 |
+| F-002 | 核心数据模型 + REST API | done | 2026-04-01 |
+| F-003 | GitHub Stars connector | done | 2026-04-01 |
+| F-004 | Browser History connector | done | 2026-04-01 |
+| F-005 | Downloads + Git Activity connector | done | 2026-04-01 |
+| F-006 | 前端四视图（Overview/Timeline/Sources/Debug） | done | 2026-04-01 |
+
+---
+
+## 状态定义
+
+- `not-started`：未开始
+- `in-progress`：正在实施
+- `done`：已完成，验收标准全部通过
+- `blocked`：被阻塞，需要人工介入
+
+---
+
+## 阶段目标
+
+**MVP**（F-001 ~ F-006 全部 done）：  
+本地启动单进程，访问 http://127.0.0.1:18423，可看到 GitHub Stars、浏览器历史、下载文件、本地 Git 提交的统一事件流。
+
+**后续方向**（暂不排期）：
+- Arc 浏览器支持
+- 增量同步 cursor（GitHub connector）
+- 更多 connector（Readwise、Obsidian 等）

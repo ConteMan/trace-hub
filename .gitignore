@@ -1,0 +1,32 @@
+# Binaries
+trace-hub
+agent
+*.exe
+
+# Build output
+build/frontend-dist/
+
+# Frontend
+web/frontend/node_modules/
+web/frontend/.vite/
+web/frontend/dist/
+
+# Go
+vendor/
+
+# Runtime data
+~/.trace-hub/
+
+# IDE
+.DS_Store
+.idea/
+.vscode/settings.json
+*.swp
+*.swo
+
+# Logs
+*.log
+
+# Local environment
+.env
+.env.*

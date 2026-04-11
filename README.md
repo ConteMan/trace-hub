@@ -1,0 +1,248 @@
+# trace-hub
+
+本地优先的个人活动采集与展示系统。
+
+从多个数据源（GitHub Stars、浏览器历史、下载目录、本地 Git 活动）采集数据，归一化为统一事件流，在本地 Web UI 中按时间线和统计面板展示。
+
+**无账号系统，无云同步，数据完全在本地 SQLite。**
+
+---
+
+## 技术栈
+
+| 组件 | 技术 |
+| :--- | :--- |
+| 后端 | Go 1.25 / Gin / GORM / SQLite (WAL) |
+| 前端 | Vue 3 / TypeScript / Vite 5 / Pinia |
+| 包管理 | pnpm 9 |
+
+---
+
+## 快速启动
+
+### 前置条件
+
+- Go 1.25+
+- Node.js 20+
+- pnpm 9+
+
+### 开发模式
+
+```bash
+# 1. 安装前端依赖
+cd web/frontend && pnpm install && cd ../..
+
+# 2. 配置环境变量（GitHub connector 需要）
+export GITHUB_TOKEN=your_github_pat_here
+
+# 3. 启动后端（含 SQLite 自动建表）
+cd backend
+go run ./cmd/agent/
+
+# 4. 另一个终端，启动前端开发服务器
+cd web/frontend && pnpm dev
+```
+
+- 前端开发服务器：http://localhost:5173（自动 proxy → 后端）
+- 后端 API：http://127.0.0.1:18423
+
+### 生产构建
+
+```bash
+# 构建前端 + 后端
+./scripts/build.sh
+
+# 运行
+./trace-hub
+```
+
+访问 http://127.0.0.1:18423（Gin 直接托管 SPA 静态文件）
+
+---
+
+## 配置
+
+首次运行自动生成 `~/.trace-hub/config.yaml`，数据库在 `~/.trace-hub/data.db`。
+
+```yaml
+server:
+  host: 127.0.0.1
+  port: 18423
+
+database:
+  path: ~/.trace-hub/data.db
+
+scheduler:
+  enabled: true
+
+sources:
+  github:
+    enabled: false
+    token: env:GITHUB_TOKEN   # 支持 env: 前缀读取环境变量
+    username: YOUR_USERNAME
+    per_page: 100
+    interval_minutes: 60
+
+  browser_history:
+    enabled: true
+    browser: chrome           # chrome | brave | edge
+    profile: Default
+    limit: 200
+    interval_minutes: 30
+
+  downloads:
+    enabled: true
+    path: ~/Downloads
+    days: 7
+    limit: 100
+    interval_minutes: 60
+
+  git_activity:
+    enabled: true
+    roots:
+      - ~/Projects
+    max_repos: 50
+    max_commits_per_repo: 20
+    interval_minutes: 30
+```
+
+---
+
+## API 概览
+
+| 方法 | 路径 | 说明 |
+| :--- | :--- | :--- |
+| GET | `/health` | 健康检查 |
+| GET | `/api/sources` | 列出所有数据源 |
+| POST | `/api/sources` | 创建数据源 |
+| PATCH | `/api/sources/:id` | 局部更新数据源 |
+| DELETE | `/api/sources/:id` | 删除数据源 |
+| POST | `/api/sources/:id/sync` | 手动触发同步 |
+| GET | `/api/events` | 事件列表（分页，支持多维过滤） |
+| GET | `/api/events/:id` | 事件详情 |
+| GET | `/api/dashboard/summary` | 统计摘要（今日/7日事件数、Top sources/types） |
+| GET | `/api/dashboard/domains` | 热门域名（来自浏览器历史） |
+| GET | `/api/dashboard/recent` | 每种 event_type 最近 N 条事件 |
+| GET | `/api/sync-runs` | 同步运行历史 |
+| GET | `/api/raw-records/:id` | 原始采集记录详情 |
+
+### Events 过滤参数
+
+| 参数 | 类型 | 说明 |
+| :--- | :--- | :--- |
+| `source_type` | string | 按数据源类型过滤 |
+| `event_type` | string | 按事件类型过滤（star/visit/download/git_commit） |
+| `q` | string | 标题/摘要模糊搜索 |
+| `from` | RFC3339 | 起始时间 |
+| `to` | RFC3339 | 结束时间 |
+| `page` | int | 页码（默认 1） |
+| `page_size` | int | 每页条数（默认 20，最大 100） |
+
+---
+
+## 使用示例
+
+### 1. 添加 GitHub Stars 数据源
+
+```bash
+curl -X POST http://127.0.0.1:18423/api/sources \
+  -H 'Content-Type: application/json' \
+  -d '{"type":"github_stars","name":"My GitHub Stars","enabled":true,"config_json":"{\"username\":\"YOUR_NAME\",\"token\":\"env:GITHUB_TOKEN\"}"}'
+```
+
+### 2. 手动触发同步
+
+```bash
+curl -X POST http://127.0.0.1:18423/api/sources/1/sync
+```
+
+### 3. 查询事件
+
+```bash
+# 最近 Git 提交
+curl "http://127.0.0.1:18423/api/events?event_type=git_commit&page_size=10"
+
+# 搜索浏览器历史
+curl "http://127.0.0.1:18423/api/events?source_type=browser_history&q=github"
+```
+
+### 4. 查看统计面板
+
+```bash
+curl http://127.0.0.1:18423/api/dashboard/summary
+```
+
+---
+
+## 测试
+
+```bash
+cd backend && go test ./...
+
+# 前端类型检查
+cd web/frontend && pnpm typecheck
+
+# 前端 lint
+cd web/frontend && pnpm lint
+```
+
+---
+
+## 目录结构
+
+```text
+trace-hub/
+├─ backend/                # Go 服务端模块
+│  ├─ cmd/agent/
+│  ├─ internal/
+│  ├─ go.mod
+│  └─ go.sum
+├─ web/frontend/           # Vue 前端
+├─ docs/                   # 项目文档
+├─ scripts/                # 仓库级脚本
+└─ build/frontend-dist/    # 前端构建产物
+```
+
+---
+
+## 前端视图
+
+| 页面 | 路径 | 功能 |
+| :--- | :--- | :--- |
+| Overview | `/` | 统计卡片 + 最近事件流 |
+| Timeline | `/timeline` | 全事件时间线，支持搜索和筛选 |
+| Sources | `/sources` | 数据源管理 + 手动触发同步 |
+| Debug | `/debug` | sync_runs 历史 + raw_records 查看 |
+
+---
+
+## 项目状态
+
+所有 MVP 需求已完成（F-001 ~ F-006）。详见 [docs/tracker.md](docs/tracker.md)。
+
+---
+
+## 文档导航
+
+| 文档 | 说明 |
+| :--- | :--- |
+| [AGENTS.md](AGENTS.md) | AI 约束入口 |
+| [docs/tracker.md](docs/tracker.md) | 需求状态唯一事实来源 |
+| [docs/feature/README.md](docs/feature/README.md) | 需求文档索引（仅导航，不维护状态） |
+| [docs/guides/development.md](docs/guides/development.md) | 本地开发流程 |
+| [docs/guides/documentation.md](docs/guides/documentation.md) | 文档治理与承接规则 |
+| [docs/decisions/ADR-001-tech-stack.md](docs/decisions/ADR-001-tech-stack.md) | 技术栈选型决策 |
+
+需求状态以 `docs/tracker.md` 为准，`docs/feature/README.md` 仅作为需求详情入口。
+
+---
+
+## 不做的事
+
+- 用户登录 / 多用户
+- 云同步
+- 桌面壳（Electron 等）
+- 通用网页采集 DSL
+- AI 总结
+- WebSocket 实时推送
+- 复杂权限系统
