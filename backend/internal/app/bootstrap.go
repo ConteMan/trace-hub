@@ -33,8 +33,8 @@ func Run() error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	addr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
-	log.Printf("trace-hub starting on %s", addr)
+	preferredAddr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
+	log.Printf("trace-hub starting on %s", preferredAddr)
 
 	dbPath, err := fsutil.ExpandHome(cfg.Database.Path)
 	if err != nil {
@@ -67,19 +67,30 @@ func Run() error {
 	defer cancel()
 	container.Scheduler.Start(ctx)
 
+	listener, actualPort, err := listenWithPortFallback(cfg.Server.Host, cfg.Server.Port)
+	if err != nil {
+		return fmt.Errorf("listen with fallback: %w", err)
+	}
+	actualAddr := fmt.Sprintf("%s:%d", cfg.Server.Host, actualPort)
+	if actualPort != cfg.Server.Port {
+		log.Printf("preferred port %d is unavailable, falling back to %d", cfg.Server.Port, actualPort)
+	}
+	if err := writeBaseURLFile(os.Getenv("TRACE_HUB_BASE_URL_FILE"), cfg.Server.Host, actualPort); err != nil {
+		return fmt.Errorf("write base url file: %w", err)
+	}
+
 	// Start HTTP server.
 	srv := &http.Server{
-		Addr:    addr,
 		Handler: r,
 	}
 
 	go func() {
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := srv.Serve(listener); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("http server: %v", err)
 		}
 	}()
 
-	log.Printf("listening on http://%s", addr)
+	log.Printf("listening on http://%s", actualAddr)
 
 	// Graceful shutdown on SIGINT / SIGTERM.
 	quit := make(chan os.Signal, 1)

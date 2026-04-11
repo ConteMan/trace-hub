@@ -65,6 +65,8 @@ scheduler:
   enabled: true
 ```
 
+默认优先监听 `127.0.0.1:18423`。若该端口已被占用，trace-hub 会自动顺延到下一个可用端口，并在启动日志中打印实际地址。
+
 ## 常见 source 配置示例
 
 ### GitHub Stars

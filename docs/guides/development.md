@@ -33,6 +33,15 @@ cd web/frontend && pnpm dev
 
 访问 http://localhost:5173
 
+后端默认优先监听 `http://127.0.0.1:18423`。若端口被占用，会自动顺延到下一个可用端口，并在启动日志中打印实际地址。
+
+若开发模式下后端没有使用默认 `18423`，启动前端时请显式指定代理目标：
+
+```bash
+cd web/frontend
+TRACE_HUB_DEV_PROXY_TARGET=http://127.0.0.1:18424 pnpm dev
+```
+
 后端日志在终端输出，数据库在 `~/.trace-hub/data.db`。
 
 ### 生产模式（Gin 托管静态文件）
@@ -42,7 +51,7 @@ cd web/frontend && pnpm dev
 ./trace-hub           # 启动
 ```
 
-访问 http://127.0.0.1:18423
+访问启动日志中打印的实际地址。默认优先为 `http://127.0.0.1:18423`，若端口被占用会自动顺延到下一个可用端口。
 
 ---
 
@@ -53,6 +62,8 @@ cd web/frontend && pnpm dev
 | `GITHUB_TOKEN` | GitHub Personal Access Token（classic，需要 `user` scope） | GitHub connector 启用时必须 |
 | `TRACE_HUB_CONFIG` | 自定义 config.yaml 路径（默认 `~/.trace-hub/config.yaml`） | 否 |
 | `TRACE_HUB_LOG_LEVEL` | 日志级别：`debug`/`info`/`warn`/`error`（默认 `info`） | 否 |
+| `TRACE_HUB_PORT_FALLBACK_ATTEMPTS` | 端口占用时最多向后尝试多少个递增端口（默认 10） | 否 |
+| `TRACE_HUB_DEV_PROXY_TARGET` | 前端开发代理目标地址，后端未监听 18423 时使用 | 否 |
 
 ---
 
@@ -165,6 +176,11 @@ cd web/frontend && pnpm lint
 4. 运行闭环自测：`./scripts/selftest.sh`
 5. 查看 `artifacts/selftest/<timestamp>/report.json`、`logs/backend.log`、`screenshots/`、`checklist.md`
 6. 自测通过后再提交并发起 PR
+
+说明：
+
+- 自测默认优先使用 18423；若该端口已被占用，会自动等待服务回退到下一个可用端口
+- 实际使用的地址会写入自测报告中的 `base_url`
 
 详细产物说明见 [docs/guides/selftest.md](selftest.md)。
 
