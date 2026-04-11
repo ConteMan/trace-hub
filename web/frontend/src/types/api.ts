@@ -11,6 +11,62 @@ export interface Source {
   updated_at: string
 }
 
+export interface FieldOption {
+  value: string
+  label: string
+}
+
+export interface SourceDescriptorField {
+  name: string
+  label: string
+  description: string
+  type: 'string' | 'integer' | 'boolean' | 'string_list'
+  control: 'text' | 'secret' | 'number' | 'select' | 'path' | 'path_list' | 'checkbox'
+  required: boolean
+  sensitive: boolean
+  advanced: boolean
+  placeholder?: string
+  default_value?: unknown
+  example_value?: unknown
+  allow_env: boolean
+  options?: FieldOption[]
+  min_value?: number
+  max_value?: number
+  min_items?: number
+}
+
+export interface SourceDescriptor {
+  type: string
+  name: string
+  description: string
+  supported_platforms: string[]
+  capabilities: {
+    manual_sync: boolean
+    requires_external_token: boolean
+    requires_local_path: boolean
+    has_default_config: boolean
+  }
+  fields: SourceDescriptorField[]
+  default_config?: Record<string, unknown>
+  example_config?: Record<string, unknown>
+  runtime: {
+    prerequisites?: string[]
+    common_failures?: string[]
+    troubleshooting?: string[]
+  }
+}
+
+export interface FieldError {
+  field: string
+  message: string
+}
+
+export interface SourceConfigValidationResult {
+  valid: boolean
+  normalized_config: Record<string, unknown>
+  normalized_json: string
+}
+
 export interface Event {
   id: number
   source_id: number

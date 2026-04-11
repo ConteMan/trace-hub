@@ -12,6 +12,7 @@ import (
 	"github.com/conteman/trace-hub/internal/collector"
 	"github.com/conteman/trace-hub/internal/model"
 	"github.com/conteman/trace-hub/internal/repository"
+	"github.com/conteman/trace-hub/internal/sourceconfig"
 )
 
 // SyncService orchestrates the full synchronisation pipeline for a source.
@@ -22,6 +23,7 @@ type SyncService struct {
 	syncRunRepo *repository.SyncRunRepository
 	collectors  map[string]collector.Collector
 	normalizers map[string]collector.Normalizer
+	registry    *sourceconfig.Registry
 }
 
 func NewSyncService(
@@ -30,6 +32,16 @@ func NewSyncService(
 	rawRepo *repository.RawRecordRepository,
 	syncRunRepo *repository.SyncRunRepository,
 ) *SyncService {
+	return NewSyncServiceWithRegistry(sourceRepo, eventRepo, rawRepo, syncRunRepo, sourceconfig.NewRegistry())
+}
+
+func NewSyncServiceWithRegistry(
+	sourceRepo *repository.SourceRepository,
+	eventRepo *repository.EventRepository,
+	rawRepo *repository.RawRecordRepository,
+	syncRunRepo *repository.SyncRunRepository,
+	registry *sourceconfig.Registry,
+) *SyncService {
 	return &SyncService{
 		sourceRepo:  sourceRepo,
 		eventRepo:   eventRepo,
@@ -37,6 +49,7 @@ func NewSyncService(
 		syncRunRepo: syncRunRepo,
 		collectors:  make(map[string]collector.Collector),
 		normalizers: make(map[string]collector.Normalizer),
+		registry:    registry,
 	}
 }
 
@@ -108,10 +121,15 @@ func (s *SyncService) runPipeline(
 	n collector.Normalizer,
 	run *model.SyncRun,
 ) error {
+	validation, err := s.registry.Validate(src.Type, src.ConfigJSON)
+	if err != nil {
+		return fmt.Errorf("validate config: %w", err)
+	}
+
 	cfg := collector.SourceConfig{
 		SourceID:   src.ID,
 		SourceType: src.Type,
-		RawJSON:    resolveEnvInJSON(src.ConfigJSON),
+		RawJSON:    resolveEnvInJSON(validation.NormalizedJSON),
 	}
 
 	// Step 2: collect.

@@ -15,6 +15,7 @@ import (
 	"github.com/conteman/trace-hub/internal/model"
 	"github.com/conteman/trace-hub/internal/repository"
 	"github.com/conteman/trace-hub/internal/service"
+	"github.com/conteman/trace-hub/internal/sourceconfig"
 )
 
 func setupSourceTestRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
@@ -30,10 +31,14 @@ func setupSourceTestRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
 	}
 
 	sourceRepo := repository.NewSourceRepository(db)
-	sourceSvc := service.NewSourceService(sourceRepo)
+	registry := sourceconfig.NewRegistry()
+	sourceSvc := service.NewSourceServiceWithRegistry(sourceRepo, registry)
 	h := NewSourceHandler(sourceSvc, nil)
 
 	r := gin.New()
+	r.GET("/api/source-descriptors", h.ListDescriptors)
+	r.POST("/api/source-descriptors/:type/validate", h.ValidateDescriptor)
+	r.POST("/api/sources", h.Create)
 	r.PATCH("/api/sources/:id", h.Update)
 
 	return r, db
@@ -79,5 +84,67 @@ func TestSourceHandler_UpdatePartial(t *testing.T) {
 	}
 	if updated.ConfigJSON != `{"username":"conteman"}` {
 		t.Fatalf("config_json = %q, want preserved value", updated.ConfigJSON)
+	}
+}
+
+func TestSourceHandler_ListDescriptors(t *testing.T) {
+	r, _ := setupSourceTestRouter(t)
+
+	req, _ := http.NewRequest(http.MethodGet, "/api/source-descriptors", nil)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+
+	var descriptors []map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &descriptors); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if len(descriptors) != 4 {
+		t.Fatalf("descriptor count = %d, want 4", len(descriptors))
+	}
+}
+
+func TestSourceHandler_CreateRejectsInvalidConfig(t *testing.T) {
+	r, _ := setupSourceTestRouter(t)
+
+	body, _ := json.Marshal(map[string]any{
+		"type":        model.SourceTypeGitHubStars,
+		"name":        "GitHub",
+		"config_json": `{"per_page":100}`,
+	})
+	req, _ := http.NewRequest(http.MethodPost, "/api/sources", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400, body=%s", w.Code, w.Body.String())
+	}
+
+	var payload map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if payload["error"] == nil {
+		t.Fatalf("payload = %#v, want error field", payload)
+	}
+}
+
+func TestSourceHandler_ValidateDescriptor(t *testing.T) {
+	r, _ := setupSourceTestRouter(t)
+
+	body, _ := json.Marshal(map[string]any{
+		"config_json": `{"browser":"arc"}`,
+	})
+	req, _ := http.NewRequest(http.MethodPost, "/api/source-descriptors/browser_history/validate", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400, body=%s", w.Code, w.Body.String())
 	}
 }

@@ -37,6 +37,9 @@ func NewRouter(
 	v1 := r.Group("/api")
 	{
 		// Sources
+		v1.GET("/source-descriptors", sourceH.ListDescriptors)
+		v1.GET("/source-descriptors/:type", sourceH.GetDescriptor)
+		v1.POST("/source-descriptors/:type/validate", sourceH.ValidateDescriptor)
 		v1.GET("/sources", sourceH.List)
 		v1.POST("/sources", sourceH.Create)
 		v1.PUT("/sources/:id", sourceH.Update)

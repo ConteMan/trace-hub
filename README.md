@@ -137,6 +137,9 @@ sources:
 | PATCH | `/api/sources/:id` | 局部更新数据源 |
 | DELETE | `/api/sources/:id` | 删除数据源 |
 | POST | `/api/sources/:id/sync` | 手动触发同步 |
+| GET | `/api/source-descriptors` | 列出所有数据源 descriptor |
+| GET | `/api/source-descriptors/:type` | 查看单个数据源 descriptor |
+| POST | `/api/source-descriptors/:type/validate` | 校验 source config_json |
 | GET | `/api/events` | 事件列表（分页，支持多维过滤） |
 | GET | `/api/events/:id` | 事件详情 |
 | GET | `/api/dashboard/summary` | 统计摘要（今日/7日事件数、Top sources/types） |
@@ -255,7 +258,7 @@ trace-hub/
 
 ## 项目状态
 
-当前 MVP、闭环自测基础和开源标准化基础已完成（F-001 ~ F-008）。详见 [docs/tracker.md](docs/tracker.md)。
+当前 MVP、闭环自测基础、开源标准化基础和数据源 descriptor 基础已完成（F-001 ~ F-009）。详见 [docs/tracker.md](docs/tracker.md)。
 
 ---
 
@@ -273,8 +276,10 @@ trace-hub/
 | [docs/guides/documentation.md](docs/guides/documentation.md) | 文档治理与承接规则 |
 | [docs/guides/first-run.md](docs/guides/first-run.md) | 首次使用指南 |
 | [docs/guides/selftest.md](docs/guides/selftest.md) | 本地闭环自测流程 |
+| [docs/guides/source-descriptor.md](docs/guides/source-descriptor.md) | 数据源 descriptor 规范 |
 | [docs/roadmap.md](docs/roadmap.md) | 产品路线图 |
 | [docs/decisions/ADR-001-tech-stack.md](docs/decisions/ADR-001-tech-stack.md) | 技术栈选型决策 |
+| [docs/decisions/ADR-002-source-descriptor.md](docs/decisions/ADR-002-source-descriptor.md) | 数据源 descriptor 抽象决策 |
 
 需求状态以 `docs/tracker.md` 为准，`docs/feature/README.md` 仅作为需求详情入口。
 
