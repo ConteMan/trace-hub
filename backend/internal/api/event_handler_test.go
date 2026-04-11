@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -109,6 +110,38 @@ func TestEventHandler_GetByID_InvalidID(t *testing.T) {
 
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", w.Code)
+	}
+
+	var payload map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if payload["error_code"] != "invalid_id" {
+		t.Fatalf("payload = %#v, want invalid_id", payload)
+	}
+}
+
+func TestEventHandler_GetByID_NotFound_Localized(t *testing.T) {
+	r, _ := setupTestRouter(t)
+
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("GET", "/api/events/99999", nil)
+	req.Header.Set("Accept-Language", "zh-CN")
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
+	}
+
+	var payload struct {
+		ErrorCode string `json:"error_code"`
+		Message   string `json:"message"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if payload.ErrorCode != "event_not_found" || payload.Message != "未找到对应事件。" {
+		t.Fatalf("payload = %#v, want localized event_not_found", payload)
 	}
 }
 

@@ -13,3 +13,4 @@
 | F-007 | [2026-04-11-F007-local-selftest-observability.md](2026-04-11-F007-local-selftest-observability.md) | 本地闭环自测与可观测性基础建设 |
 | F-008 | [2026-04-11-F008-open-source-foundation-roadmap.md](2026-04-11-F008-open-source-foundation-roadmap.md) | 开源标准化与产品路线基础建设 |
 | F-009 | [2026-04-11-F009-source-descriptor.md](2026-04-11-F009-source-descriptor.md) | 数据源标准格式与统一抽象 |
+| F-010 | [2026-04-11-F010-api-error-contract-i18n.md](2026-04-11-F010-api-error-contract-i18n.md) | API 错误契约、校验加固与国际化起步 |

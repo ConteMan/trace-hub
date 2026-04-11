@@ -128,8 +128,8 @@ func TestSourceHandler_CreateRejectsInvalidConfig(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode body: %v", err)
 	}
-	if payload["error"] == nil {
-		t.Fatalf("payload = %#v, want error field", payload)
+	if payload["error_code"] != "validation_failed" {
+		t.Fatalf("payload = %#v, want validation_failed", payload)
 	}
 }
 
@@ -146,5 +146,41 @@ func TestSourceHandler_ValidateDescriptor(t *testing.T) {
 
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400, body=%s", w.Code, w.Body.String())
+	}
+}
+
+func TestSourceHandler_ValidateDescriptor_LocalizesFieldError(t *testing.T) {
+	r, _ := setupSourceTestRouter(t)
+
+	body, _ := json.Marshal(map[string]any{
+		"config_json": `{"path":"env:DOWNLOADS_DIR"}`,
+	})
+	req, _ := http.NewRequest(http.MethodPost, "/api/source-descriptors/downloads/validate", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept-Language", "zh-CN")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400, body=%s", w.Code, w.Body.String())
+	}
+
+	var payload struct {
+		ErrorCode   string `json:"error_code"`
+		Message     string `json:"message"`
+		FieldErrors []struct {
+			Field   string `json:"field"`
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"field_errors"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if payload.ErrorCode != "validation_failed" {
+		t.Fatalf("error_code = %q, want validation_failed", payload.ErrorCode)
+	}
+	if len(payload.FieldErrors) == 0 || payload.FieldErrors[0].Message != "该字段不允许使用 env: 值。" {
+		t.Fatalf("field_errors = %#v, want localized zh message", payload.FieldErrors)
 	}
 }

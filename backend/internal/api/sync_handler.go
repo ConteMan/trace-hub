@@ -1,10 +1,9 @@
 package api
 
 import (
-	"net/http"
-
 	"github.com/gin-gonic/gin"
 
+	"github.com/conteman/trace-hub/internal/pkg/apierror"
 	"github.com/conteman/trace-hub/internal/repository"
 )
 
@@ -25,10 +24,10 @@ func (h *SyncHandler) ListRuns(c *gin.Context) {
 
 	result, err := h.syncRunRepo.List(page, pageSize)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		apierror.Internal(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
+	c.JSON(200, gin.H{
 		"items":     result.Items,
 		"page":      result.Page,
 		"page_size": result.PageSize,
@@ -40,13 +39,13 @@ func (h *SyncHandler) ListRuns(c *gin.Context) {
 func (h *SyncHandler) GetRawRecord(c *gin.Context) {
 	id, err := parseUint(c.Param("id"))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		apierror.BadRequest(c, "invalid_id", nil)
 		return
 	}
 	rec, err := h.rawRecordRepo.GetByID(id)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "raw record not found"})
+		apierror.NotFound(c, "raw_record_not_found")
 		return
 	}
-	c.JSON(http.StatusOK, rec)
+	c.JSON(200, rec)
 }
