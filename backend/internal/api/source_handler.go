@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -89,8 +90,7 @@ func (h *SourceHandler) TriggerSync(c *gin.Context) {
 	}
 	go func() {
 		if err := h.syncSvc.SyncSource(context.Background(), uint(id)); err != nil {
-			// log error — non-fatal
-			_ = err
+			log.Printf("[sync] trigger source=%d error=%v", id, err)
 		}
 	}()
 	c.JSON(http.StatusAccepted, gin.H{"message": "sync triggered"})

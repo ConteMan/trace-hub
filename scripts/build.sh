@@ -18,4 +18,3 @@ go build -o "$REPO_ROOT/trace-hub" ./cmd/agent/
 cd "$REPO_ROOT"
 
 echo "==> Done. Run ./trace-hub to start."
-·

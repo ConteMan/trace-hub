@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TIMESTAMP="$(date '+%Y%m%d-%H%M%S')"
+ARTIFACT_ROOT="$REPO_ROOT/artifacts/selftest/$TIMESTAMP"
+RUNTIME_DIR="$ARTIFACT_ROOT/runtime"
+LOG_DIR="$ARTIFACT_ROOT/logs"
+SCREENSHOT_DIR="$ARTIFACT_ROOT/screenshots"
+REPORT_FILE="$ARTIFACT_ROOT/report.json"
+CHECKLIST_FILE="$ARTIFACT_ROOT/checklist.md"
+CONFIG_FILE="$RUNTIME_DIR/config.yaml"
+DB_FILE="$RUNTIME_DIR/data.db"
+PORT="${TRACE_HUB_SELFTEST_PORT:-18423}"
+BASE_URL="http://127.0.0.1:${PORT}"
+BACKEND_LOG_FILE="$LOG_DIR/backend.log"
+
+mkdir -p "$RUNTIME_DIR" "$LOG_DIR" "$SCREENSHOT_DIR" "$RUNTIME_DIR/cache" "$RUNTIME_DIR/logs"
+
+cleanup() {
+  if [[ -n "${SERVER_PID:-}" ]] && kill -0 "$SERVER_PID" 2>/dev/null; then
+    kill "$SERVER_PID" 2>/dev/null || true
+    wait "$SERVER_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+
+if curl -sf "$BASE_URL/health" >/dev/null 2>&1; then
+  echo "Port ${PORT} already serves a running application. Stop it or set TRACE_HUB_SELFTEST_PORT first." >&2
+  exit 1
+fi
+
+cat >"$CONFIG_FILE" <<EOF
+server:
+  host: 127.0.0.1
+  port: ${PORT}
+
+database:
+  path: ${DB_FILE}
+
+app:
+  log_level: debug
+
+scheduler:
+  enabled: false
+
+sources:
+  github:
+    enabled: false
+    token: env:GITHUB_TOKEN
+    username: ""
+    per_page: 100
+    interval_minutes: 60
+
+  browser_history:
+    enabled: false
+    browser: chrome
+    profile: Default
+    db_path: ""
+    limit: 200
+    interval_minutes: 30
+
+  downloads:
+    enabled: false
+    path: ~/Downloads
+    days: 7
+    limit: 100
+    interval_minutes: 60
+
+  git_activity:
+    enabled: false
+    roots:
+      - ~/Projects
+    max_repos: 50
+    max_commits_per_repo: 20
+    interval_minutes: 30
+EOF
+
+echo "==> Building application"
+"$REPO_ROOT/scripts/build.sh"
+
+echo "==> Starting trace-hub on $BASE_URL"
+(
+  cd "$REPO_ROOT"
+  TRACE_HUB_CONFIG="$CONFIG_FILE" TRACE_HUB_LOG_FILE="$BACKEND_LOG_FILE" ./trace-hub
+) &
+SERVER_PID=$!
+
+echo "==> Waiting for health check"
+for _ in $(seq 1 30); do
+  if curl -sf "$BASE_URL/health" >/dev/null 2>&1; then
+    break
+  fi
+  sleep 1
+done
+
+if ! curl -sf "$BASE_URL/health" >/dev/null 2>&1; then
+  echo "trace-hub failed to start, see $BACKEND_LOG_FILE" >&2
+  exit 1
+fi
+
+echo "==> Seeding deterministic fixture data"
+(
+  cd "$REPO_ROOT/backend"
+  TRACE_HUB_CONFIG="$CONFIG_FILE" go run ./cmd/selftest seed
+)
+
+echo "==> Running smoke checks"
+(
+  cd "$REPO_ROOT/backend"
+  go run ./cmd/selftest smoke \
+    --base-url "$BASE_URL" \
+    --report "$REPORT_FILE" \
+    --log-file "$BACKEND_LOG_FILE" \
+    --screenshot-dir "$SCREENSHOT_DIR" \
+    --checklist-file "$CHECKLIST_FILE"
+)
+
+find_browser() {
+  local candidates=(
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    "/Applications/Chromium.app/Contents/MacOS/Chromium"
+    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
+  )
+  for candidate in "${candidates[@]}"; do
+    if [[ -x "$candidate" ]]; then
+      printf '%s' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+BROWSER_BIN="$(find_browser || true)"
+if [[ -z "$BROWSER_BIN" ]]; then
+  echo "No supported headless browser found under /Applications; screenshots skipped." >&2
+  exit 1
+fi
+
+capture_page() {
+  local route="$1"
+  local filename="$2"
+  "$BROWSER_BIN" \
+    --headless=new \
+    --disable-gpu \
+    --hide-scrollbars \
+    --window-size=1440,1600 \
+    --virtual-time-budget=5000 \
+    --screenshot="$SCREENSHOT_DIR/$filename" \
+    "$BASE_URL$route" >/dev/null 2>&1
+}
+
+echo "==> Capturing screenshots"
+capture_page "/" "overview.png"
+capture_page "/timeline" "timeline.png"
+capture_page "/sources" "sources.png"
+capture_page "/debug" "debug.png"
+
+cat >"$CHECKLIST_FILE" <<EOF
+# 自测截图检查清单
+
+截图目录：\`$SCREENSHOT_DIR\`
+
+## Overview
+
+- 统计卡片已展示“今日事件”“近 7 天”和事件类型摘要
+- 热门域名列表存在，且可见 \`github.com\`
+- 最近 Star / 访问 / 下载 / Git 提交四个区块均有内容
+
+## Timeline
+
+- 过滤栏包含来源、类型、搜索框
+- 时间线列表至少展示 1 条 \`visit\` 和 1 条 \`git_commit\`
+- 分页区域可见，布局无明显错位
+
+## Sources
+
+- 4 个数据源卡片均可见
+- 至少 1 个数据源展示失败状态和错误文案
+- “立即同步”“删除”按钮与启用开关样式正常
+
+## Debug
+
+- sync_runs 表格展示 success 与 failed 两类状态
+- failed 行错误文案可见
+- 原始记录查询输入框与按钮可见
+EOF
+
+echo "==> Selftest completed"
+echo "Artifacts:"
+echo "  report:      $REPORT_FILE"
+echo "  backend log: $BACKEND_LOG_FILE"
+echo "  screenshots: $SCREENSHOT_DIR"
+echo "  checklist:   $CHECKLIST_FILE"

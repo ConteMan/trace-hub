@@ -36,6 +36,7 @@ Go 模块名：`github.com/conteman/trace-hub`
 3. 当前要实施的需求文档（见 tracker）
 4. [docs/guides/development.md](docs/guides/development.md) — 本地启动与分支规范
 5. [docs/guides/documentation.md](docs/guides/documentation.md) — 文档治理与承接规则（涉及需求或文档变更时必读）
+6. [docs/roadmap.md](docs/roadmap.md) — 产品方向与阶段路线（涉及产品规划或开源定位时必读）
 
 ---
 
@@ -77,6 +78,7 @@ trace-hub/
 │  ├─ feature/                  ← 需求文档
 │  ├─ decisions/                ← ADR
 │  ├─ guides/                   ← 开发流程
+│  ├─ roadmap.md                ← 产品路线图
 │  └─ tracker.md                ← 需求状态唯一事实来源
 └─ README.md
 ```
@@ -90,6 +92,7 @@ trace-hub/
 - `docs/tracker.md` 是需求状态唯一事实来源。
 - `docs/feature/README.md` 只作为需求文档索引，不维护状态字段。
 - 更新需求文档时，顺序固定为：先更新对应 feature 文档内容，再更新 tracker 状态，最后检查 README/索引入口。
+- 若新增产品路线、开源规范、首次使用体验或平台支持说明，应同步更新 `docs/roadmap.md`、README 与相关 guides。
 
 ---
 

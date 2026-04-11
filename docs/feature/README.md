@@ -10,3 +10,5 @@
 | F-004 | [2026-03-31-F004-browser-history.md](2026-03-31-F004-browser-history.md) | Browser History connector |
 | F-005 | [2026-03-31-F005-downloads-git-activity.md](2026-03-31-F005-downloads-git-activity.md) | Downloads 与 Git Activity connector |
 | F-006 | [2026-03-31-F006-frontend-views.md](2026-03-31-F006-frontend-views.md) | 前端四视图 |
+| F-007 | [2026-04-11-F007-local-selftest-observability.md](2026-04-11-F007-local-selftest-observability.md) | 本地闭环自测与可观测性基础建设 |
+| F-008 | [2026-04-11-F008-open-source-foundation-roadmap.md](2026-04-11-F008-open-source-foundation-roadmap.md) | 开源标准化与产品路线基础建设 |
