@@ -46,3 +46,19 @@ func TestWriteBaseURLFile(t *testing.T) {
 		t.Fatalf("unexpected base url content %q", got)
 	}
 }
+
+func TestListenWithPortFallbackReturnsBoundEphemeralPort(t *testing.T) {
+	listener, port, err := listenWithPortFallback("127.0.0.1", 0)
+	if err != nil {
+		t.Fatalf("listen with ephemeral port: %v", err)
+	}
+	defer listener.Close()
+
+	if port == 0 {
+		t.Fatal("expected non-zero bound port")
+	}
+
+	if got := listener.Addr().(*net.TCPAddr).Port; got != port {
+		t.Fatalf("expected reported port %d to match listener port %d", port, got)
+	}
+}

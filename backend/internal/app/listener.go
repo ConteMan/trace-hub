@@ -21,7 +21,12 @@ func listenWithPortFallback(host string, preferredPort int) (net.Listener, int, 
 		port := preferredPort + offset
 		listener, err := net.Listen("tcp", fmt.Sprintf("%s:%d", host, port))
 		if err == nil {
-			return listener, port, nil
+			addr, ok := listener.Addr().(*net.TCPAddr)
+			if !ok {
+				listener.Close()
+				return nil, 0, fmt.Errorf("unexpected listener addr type %T", listener.Addr())
+			}
+			return listener, addr.Port, nil
 		}
 		if !errors.Is(err, syscall.EADDRINUSE) {
 			return nil, 0, err

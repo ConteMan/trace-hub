@@ -41,7 +41,7 @@ func Write(c *gin.Context, status int, code string, fieldErrors []FieldError, er
 }
 
 func write(c *gin.Context, status int, code string, fieldErrors []FieldError, err error) {
-	locale := detectLocale(c.GetHeader("Accept-Language"))
+	locale := normalizeLocale(c.GetHeader("Accept-Language"))
 	requestID := requestIDFromContext(c)
 
 	if err != nil {
@@ -60,10 +60,11 @@ func write(c *gin.Context, status int, code string, fieldErrors []FieldError, er
 }
 
 func LocalizedFieldError(locale string, field, code string, meta map[string]any) FieldError {
+	normalizedLocale := normalizeLocale(locale)
 	return FieldError{
 		Field:   field,
 		Code:    code,
-		Message: localize(code, locale, meta),
+		Message: localize(code, normalizedLocale, meta),
 	}
 }
 
@@ -76,7 +77,7 @@ func requestIDFromContext(c *gin.Context) string {
 	return ""
 }
 
-func detectLocale(header string) string {
+func normalizeLocale(header string) string {
 	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(header)), "zh") {
 		return "zh-CN"
 	}
