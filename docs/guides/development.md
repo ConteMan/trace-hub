@@ -114,6 +114,8 @@ sources:
 
 每个需求对应一个分支，完成后通过 PR 合入 main，合入前确认 `docs/tracker.md` 状态已更新。
 
+开源协作约定、贡献范围和 PR 期待内容见 [CONTRIBUTING.md](../../CONTRIBUTING.md)。
+
 ## 文档更新顺序
 
 - 需求状态以 `docs/tracker.md` 为唯一事实来源。
@@ -152,6 +154,19 @@ cd web/frontend && pnpm typecheck
 # 前端 lint
 cd web/frontend && pnpm lint
 ```
+
+## 功能完成后的本地闭环自测
+
+推荐在功能开发完成、提交前执行以下流程：
+
+1. 先同步最新 `main`
+2. 从 `main` 切功能分支并完成开发
+3. 运行基础检查：`cd backend && go test ./...`、`cd web/frontend && pnpm typecheck && pnpm lint`
+4. 运行闭环自测：`./scripts/selftest.sh`
+5. 查看 `artifacts/selftest/<timestamp>/report.json`、`logs/backend.log`、`screenshots/`、`checklist.md`
+6. 自测通过后再提交并发起 PR
+
+详细产物说明见 [docs/guides/selftest.md](selftest.md)。
 
 ---
 

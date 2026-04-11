@@ -15,6 +15,8 @@
 | F-004 | Browser History connector | done | 2026-04-01 |
 | F-005 | Downloads + Git Activity connector | done | 2026-04-01 |
 | F-006 | 前端四视图（Overview/Timeline/Sources/Debug） | done | 2026-04-01 |
+| F-007 | 本地闭环自测与可观测性基础建设 | done | 2026-04-11 |
+| F-008 | 开源标准化与产品路线基础建设 | done | 2026-04-11 |
 
 ---
 
@@ -36,3 +38,5 @@
 - Arc 浏览器支持
 - 增量同步 cursor（GitHub connector）
 - 更多 connector（Readwise、Obsidian 等）
+- 视觉回归自动 diff
+- 本地闭环自测接入 CI

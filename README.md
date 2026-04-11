@@ -6,6 +6,25 @@
 
 **无账号系统，无云同步，数据完全在本地 SQLite。**
 
+trace-hub 当前的目标不是成为一个通用数据平台，而是成为一个**本地优先、单用户、可回顾的个人活动中枢**。
+
+---
+
+## 产品方向
+
+- Local-first：数据默认只保留在本地
+- Single-user：围绕个人使用体验优化
+- GUI-first：常见操作优先在界面中完成
+- Review-first：优先帮助用户回看、理解和整理自己的活动
+- Open-source-ready：安装、贡献、排查和发布都要有清晰入口
+
+后续产品体验要求已明确纳入路线：
+
+- 支持国际化（第一阶段目标为中英双语）
+- UI 自适应布局，覆盖桌面与移动设备
+- 交互尽量简洁，降低使用门槛
+- 高级能力保留，但通过渐进式方式暴露
+
 ---
 
 ## 技术栈
@@ -186,6 +205,24 @@ cd web/frontend && pnpm typecheck
 cd web/frontend && pnpm lint
 ```
 
+### 本地闭环自测
+
+```bash
+./scripts/selftest.sh
+```
+
+该脚本会在隔离环境中完成 build、seed、smoke、日志留档和关键页面截图。详见 [docs/guides/selftest.md](docs/guides/selftest.md)。
+
+---
+
+## 平台支持
+
+| 平台 | 状态 | 说明 |
+| :--- | :--- | :--- |
+| macOS | 推荐 | 当前优先支持，浏览器历史路径与自测流程已验证 |
+| Linux | 实验性 | 核心服务可运行，但浏览器历史路径与首次体验仍需补齐 |
+| Windows | 实验性 | 核心服务可运行，但浏览器历史路径与首次体验仍需补齐 |
+
 ---
 
 ## 目录结构
@@ -218,7 +255,7 @@ trace-hub/
 
 ## 项目状态
 
-所有 MVP 需求已完成（F-001 ~ F-006）。详见 [docs/tracker.md](docs/tracker.md)。
+当前 MVP、闭环自测基础和开源标准化基础已完成（F-001 ~ F-008）。详见 [docs/tracker.md](docs/tracker.md)。
 
 ---
 
@@ -226,11 +263,17 @@ trace-hub/
 
 | 文档 | 说明 |
 | :--- | :--- |
+| [LICENSE](LICENSE) | 开源许可证（MIT） |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 贡献指南 |
+| [CHANGELOG.md](CHANGELOG.md) | 变更记录 |
 | [AGENTS.md](AGENTS.md) | AI 约束入口 |
 | [docs/tracker.md](docs/tracker.md) | 需求状态唯一事实来源 |
 | [docs/feature/README.md](docs/feature/README.md) | 需求文档索引（仅导航，不维护状态） |
 | [docs/guides/development.md](docs/guides/development.md) | 本地开发流程 |
 | [docs/guides/documentation.md](docs/guides/documentation.md) | 文档治理与承接规则 |
+| [docs/guides/first-run.md](docs/guides/first-run.md) | 首次使用指南 |
+| [docs/guides/selftest.md](docs/guides/selftest.md) | 本地闭环自测流程 |
+| [docs/roadmap.md](docs/roadmap.md) | 产品路线图 |
 | [docs/decisions/ADR-001-tech-stack.md](docs/decisions/ADR-001-tech-stack.md) | 技术栈选型决策 |
 
 需求状态以 `docs/tracker.md` 为准，`docs/feature/README.md` 仅作为需求详情入口。

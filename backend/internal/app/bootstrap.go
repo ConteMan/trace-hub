@@ -14,11 +14,20 @@ import (
 	"github.com/conteman/trace-hub/internal/config"
 	"github.com/conteman/trace-hub/internal/db"
 	"github.com/conteman/trace-hub/internal/pkg/fsutil"
+	"github.com/conteman/trace-hub/internal/pkg/observability"
 	"github.com/conteman/trace-hub/internal/server"
 )
 
 // Run is the application entry point: loads config, opens DB, wires DI, starts HTTP.
 func Run() error {
+	closeLogs, err := observability.ConfigureLogging()
+	if err != nil {
+		return fmt.Errorf("configure logging: %w", err)
+	}
+	defer func() {
+		_ = closeLogs()
+	}()
+
 	cfg, err := config.Load()
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)

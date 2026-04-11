@@ -5,11 +5,13 @@ agent
 
 # Build output
 build/frontend-dist/
+artifacts/
 
 # Frontend
 web/frontend/node_modules/
 web/frontend/.vite/
 web/frontend/dist/
+.pnpm-store/
 
 # Go
 vendor/
