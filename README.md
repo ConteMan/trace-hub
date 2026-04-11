@@ -148,6 +148,25 @@ sources:
 | GET | `/api/sync-runs` | 同步运行历史 |
 | GET | `/api/raw-records/:id` | 原始采集记录详情 |
 
+所有 API 错误响应统一返回：
+
+```json
+{
+  "error_code": "validation_failed",
+  "message": "Request validation failed.",
+  "request_id": "req-xxx",
+  "field_errors": [
+    {
+      "field": "name",
+      "code": "required",
+      "message": "This field is required."
+    }
+  ]
+}
+```
+
+`message` 和 `field_errors.message` 会根据 `Accept-Language` 返回中英版本。
+
 ### Events 过滤参数
 
 | 参数 | 类型 | 说明 |
@@ -258,7 +277,7 @@ trace-hub/
 
 ## 项目状态
 
-当前 MVP、闭环自测基础、开源标准化基础和数据源 descriptor 基础已完成（F-001 ~ F-009）。详见 [docs/tracker.md](docs/tracker.md)。
+当前 MVP、闭环自测基础、开源标准化基础、数据源 descriptor 基础和错误契约 / i18n 基础已完成（F-001 ~ F-010）。详见 [docs/tracker.md](docs/tracker.md)。
 
 ---
 
@@ -280,6 +299,7 @@ trace-hub/
 | [docs/roadmap.md](docs/roadmap.md) | 产品路线图 |
 | [docs/decisions/ADR-001-tech-stack.md](docs/decisions/ADR-001-tech-stack.md) | 技术栈选型决策 |
 | [docs/decisions/ADR-002-source-descriptor.md](docs/decisions/ADR-002-source-descriptor.md) | 数据源 descriptor 抽象决策 |
+| [docs/decisions/ADR-003-api-error-contract-and-i18n.md](docs/decisions/ADR-003-api-error-contract-and-i18n.md) | API 错误契约与国际化起步 |
 
 需求状态以 `docs/tracker.md` 为准，`docs/feature/README.md` 仅作为需求详情入口。
 

@@ -2,12 +2,12 @@ package api
 
 import (
 	"fmt"
-	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/conteman/trace-hub/internal/pkg/apierror"
 	"github.com/conteman/trace-hub/internal/repository"
 )
 
@@ -47,10 +47,10 @@ func (h *EventHandler) List(c *gin.Context) {
 
 	page, err := h.eventRepo.List(f)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		apierror.Internal(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
+	c.JSON(200, gin.H{
 		"items":     page.Items,
 		"page":      page.Page,
 		"page_size": page.PageSize,
@@ -62,15 +62,15 @@ func (h *EventHandler) List(c *gin.Context) {
 func (h *EventHandler) GetByID(c *gin.Context) {
 	id, err := parseUint(c.Param("id"))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		apierror.BadRequest(c, "invalid_id", nil)
 		return
 	}
 	event, err := h.eventRepo.GetByID(id)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "event not found"})
+		apierror.NotFound(c, "event_not_found")
 		return
 	}
-	c.JSON(http.StatusOK, event)
+	c.JSON(200, event)
 }
 
 func parseInt(s string) (int, error) {

@@ -79,8 +79,9 @@ type Descriptor struct {
 
 // FieldError is a field-level validation error.
 type FieldError struct {
-	Field   string `json:"field"`
-	Message string `json:"message"`
+	Field string         `json:"field"`
+	Code  string         `json:"code"`
+	Meta  map[string]any `json:"meta,omitempty"`
 }
 
 // ValidationResult is returned for successful descriptor validation.
@@ -92,7 +93,7 @@ type ValidationResult struct {
 
 // ValidationError represents a source config validation failure.
 type ValidationError struct {
-	Message     string       `json:"message"`
+	Code        string       `json:"code"`
 	FieldErrors []FieldError `json:"field_errors,omitempty"`
 }
 
@@ -100,5 +101,8 @@ func (e *ValidationError) Error() string {
 	if e == nil {
 		return ""
 	}
-	return e.Message
+	if e.Code == "" {
+		return "validation_failed"
+	}
+	return e.Code
 }

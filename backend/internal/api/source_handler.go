@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"log"
-	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/conteman/trace-hub/internal/model"
+	"github.com/conteman/trace-hub/internal/pkg/apierror"
 	"github.com/conteman/trace-hub/internal/service"
 	"github.com/conteman/trace-hub/internal/sourceconfig"
 )
@@ -47,32 +47,32 @@ func NewSourceHandler(sourceSvc *service.SourceService, syncSvc *service.SyncSer
 func (h *SourceHandler) List(c *gin.Context) {
 	sources, err := h.sourceSvc.List(c.Request.Context())
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		apierror.Internal(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, sources)
+	c.JSON(200, sources)
 }
 
 // ListDescriptors returns all registered source descriptors.
 func (h *SourceHandler) ListDescriptors(c *gin.Context) {
-	c.JSON(http.StatusOK, h.sourceSvc.ListDescriptors())
+	c.JSON(200, h.sourceSvc.ListDescriptors())
 }
 
 // GetDescriptor returns a descriptor by source type.
 func (h *SourceHandler) GetDescriptor(c *gin.Context) {
 	descriptor, ok := h.sourceSvc.GetDescriptor(c.Param("type"))
 	if !ok {
-		c.JSON(http.StatusNotFound, gin.H{"error": "未找到对应的数据源 descriptor"})
+		apierror.NotFound(c, "source_descriptor_not_found")
 		return
 	}
-	c.JSON(http.StatusOK, descriptor)
+	c.JSON(200, descriptor)
 }
 
 // ValidateDescriptor validates source config_json against a descriptor.
 func (h *SourceHandler) ValidateDescriptor(c *gin.Context) {
 	var req validateConfigRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierror.BadRequest(c, "invalid_request_body", nil)
 		return
 	}
 
@@ -81,14 +81,14 @@ func (h *SourceHandler) ValidateDescriptor(c *gin.Context) {
 		h.writeSourceError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, result)
+	c.JSON(200, result)
 }
 
 // Create creates a new source.
 func (h *SourceHandler) Create(c *gin.Context) {
 	var req createSourceRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierror.BadRequest(c, "invalid_request_body", nil)
 		return
 	}
 
@@ -107,7 +107,7 @@ func (h *SourceHandler) Create(c *gin.Context) {
 		h.writeSourceError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, src)
+	c.JSON(201, src)
 }
 
 // Update updates an existing source.
@@ -115,12 +115,12 @@ func (h *SourceHandler) Update(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := strconv.ParseUint(idStr, 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		apierror.BadRequest(c, "invalid_id", nil)
 		return
 	}
 	var req updateSourceRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		apierror.BadRequest(c, "invalid_request_body", nil)
 		return
 	}
 	src, err := h.sourceSvc.Patch(c.Request.Context(), uint(id), service.SourcePatch{
@@ -133,7 +133,7 @@ func (h *SourceHandler) Update(c *gin.Context) {
 		h.writeSourceError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, src)
+	c.JSON(200, src)
 }
 
 // TriggerSync manually triggers a sync for a source.
@@ -141,7 +141,7 @@ func (h *SourceHandler) TriggerSync(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := strconv.ParseUint(idStr, 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		apierror.BadRequest(c, "invalid_id", nil)
 		return
 	}
 	go func() {
@@ -149,7 +149,7 @@ func (h *SourceHandler) TriggerSync(c *gin.Context) {
 			log.Printf("[sync] trigger source=%d error=%v", id, err)
 		}
 	}()
-	c.JSON(http.StatusAccepted, gin.H{"message": "sync triggered"})
+	c.JSON(202, gin.H{"message": "sync triggered"})
 }
 
 // Delete removes a source by ID.
@@ -157,24 +157,26 @@ func (h *SourceHandler) Delete(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := strconv.ParseUint(idStr, 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid id"})
+		apierror.BadRequest(c, "invalid_id", nil)
 		return
 	}
 	if err := h.sourceSvc.Delete(c.Request.Context(), uint(id)); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		apierror.Internal(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "deleted"})
+	c.JSON(200, gin.H{"message": "deleted"})
 }
 
 func (h *SourceHandler) writeSourceError(c *gin.Context, err error) {
 	var validationErr *sourceconfig.ValidationError
 	if errors.As(err, &validationErr) {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"error":        validationErr.Message,
-			"field_errors": validationErr.FieldErrors,
-		})
+		fieldErrors := make([]apierror.FieldError, 0, len(validationErr.FieldErrors))
+		locale := c.GetHeader("Accept-Language")
+		for _, item := range validationErr.FieldErrors {
+			fieldErrors = append(fieldErrors, apierror.LocalizedFieldError(locale, item.Field, item.Code, item.Meta))
+		}
+		apierror.BadRequest(c, validationErr.Code, fieldErrors)
 		return
 	}
-	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	apierror.Internal(c, err)
 }

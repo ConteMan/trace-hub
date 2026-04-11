@@ -123,14 +123,14 @@ func (s *SourceService) prepareSource(src *model.Source) error {
 
 	var fieldErrors []sourceconfig.FieldError
 	if src.Type == "" {
-		fieldErrors = append(fieldErrors, sourceconfig.FieldError{Field: "type", Message: "source type 不能为空"})
+		fieldErrors = append(fieldErrors, sourceconfig.FieldError{Field: "type", Code: "required"})
 	}
 	if src.Name == "" {
-		fieldErrors = append(fieldErrors, sourceconfig.FieldError{Field: "name", Message: "名称不能为空"})
+		fieldErrors = append(fieldErrors, sourceconfig.FieldError{Field: "name", Code: "required"})
 	}
 	if len(fieldErrors) > 0 {
 		return &sourceconfig.ValidationError{
-			Message:     "source 基础字段校验失败",
+			Code:        "validation_failed",
 			FieldErrors: fieldErrors,
 		}
 	}

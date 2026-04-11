@@ -1,10 +1,9 @@
 package api
 
 import (
-	"net/http"
-
 	"github.com/gin-gonic/gin"
 
+	"github.com/conteman/trace-hub/internal/pkg/apierror"
 	"github.com/conteman/trace-hub/internal/service"
 )
 
@@ -21,10 +20,10 @@ func NewDashboardHandler(dashboardSvc *service.DashboardService) *DashboardHandl
 func (h *DashboardHandler) Summary(c *gin.Context) {
 	summary, err := h.dashboardSvc.Summary()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		apierror.Internal(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, summary)
+	c.JSON(200, summary)
 }
 
 // Domains returns the top domains from browser history.
@@ -35,10 +34,10 @@ func (h *DashboardHandler) Domains(c *gin.Context) {
 	}
 	domains, err := h.dashboardSvc.TopDomains(limit)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		apierror.Internal(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, domains)
+	c.JSON(200, domains)
 }
 
 // Recent returns the most recent events per event_type.
@@ -49,8 +48,8 @@ func (h *DashboardHandler) Recent(c *gin.Context) {
 	}
 	recent, err := h.dashboardSvc.Recent(limit)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		apierror.Internal(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, recent)
+	c.JSON(200, recent)
 }

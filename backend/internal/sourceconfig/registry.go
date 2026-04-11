@@ -334,9 +334,9 @@ func (r *Registry) Validate(sourceType, rawJSON string) (*ValidationResult, erro
 	descriptor, ok := r.Get(sourceType)
 	if !ok {
 		return nil, &ValidationError{
-			Message: "不支持的数据源类型",
+			Code: "validation_failed",
 			FieldErrors: []FieldError{
-				{Field: "type", Message: fmt.Sprintf("未知 source type：%s", sourceType)},
+				{Field: "type", Code: "source_type_unsupported"},
 			},
 		}
 	}
@@ -355,8 +355,8 @@ func (r *Registry) Validate(sourceType, rawJSON string) (*ValidationResult, erro
 	for key := range cfg {
 		if _, ok := fieldMap[key]; !ok {
 			fieldErrors = append(fieldErrors, FieldError{
-				Field:   key,
-				Message: "字段未在 source descriptor 中声明",
+				Field: key,
+				Code:  "unknown_field",
 			})
 		}
 	}
@@ -371,8 +371,8 @@ func (r *Registry) Validate(sourceType, rawJSON string) (*ValidationResult, erro
 		if !ok {
 			if field.Required {
 				fieldErrors = append(fieldErrors, FieldError{
-					Field:   field.Name,
-					Message: "必填字段不能为空",
+					Field: field.Name,
+					Code:  "required",
 				})
 			}
 			continue
@@ -388,7 +388,7 @@ func (r *Registry) Validate(sourceType, rawJSON string) (*ValidationResult, erro
 
 	if len(fieldErrors) > 0 {
 		return nil, &ValidationError{
-			Message:     "source config 校验失败",
+			Code:        "validation_failed",
 			FieldErrors: fieldErrors,
 		}
 	}
@@ -413,9 +413,9 @@ func decodeObject(rawJSON string) (map[string]any, error) {
 	var decoded any
 	if err := json.Unmarshal([]byte(rawJSON), &decoded); err != nil {
 		return nil, &ValidationError{
-			Message: "config_json 不是合法 JSON",
+			Code: "validation_failed",
 			FieldErrors: []FieldError{
-				{Field: "config_json", Message: "请输入合法的 JSON 对象"},
+				{Field: "config_json", Code: "invalid_json"},
 			},
 		}
 	}
@@ -423,9 +423,9 @@ func decodeObject(rawJSON string) (map[string]any, error) {
 	obj, ok := decoded.(map[string]any)
 	if !ok {
 		return nil, &ValidationError{
-			Message: "config_json 必须是 JSON 对象",
+			Code: "validation_failed",
 			FieldErrors: []FieldError{
-				{Field: "config_json", Message: "仅支持 JSON object，不支持数组或原始值"},
+				{Field: "config_json", Code: "json_object_required"},
 			},
 		}
 	}
