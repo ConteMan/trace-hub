@@ -37,6 +37,7 @@ Go 模块名：`github.com/conteman/trace-hub`
 4. [docs/guides/development.md](docs/guides/development.md) — 本地启动与分支规范
 5. [docs/guides/documentation.md](docs/guides/documentation.md) — 文档治理与承接规则（涉及需求或文档变更时必读）
 6. [docs/roadmap.md](docs/roadmap.md) — 产品方向与阶段路线（涉及产品规划或开源定位时必读）
+7. [docs/guides/source-descriptor.md](docs/guides/source-descriptor.md) — 数据源 descriptor 规范（涉及 source 或 GUI 配置时必读）
 
 ---
 

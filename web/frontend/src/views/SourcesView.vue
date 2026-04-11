@@ -10,23 +10,80 @@
     <!-- Add source form -->
     <div v-if="showAddForm" class="add-form card">
       <h2>新增数据源</h2>
+      <div v-if="formError" class="form-error">{{ formError }}</div>
       <div class="form-group">
         <label>类型</label>
         <select v-model="newSource.type" class="filter-select">
-          <option value="github_stars">GitHub Stars</option>
-          <option value="browser_history">浏览器历史</option>
-          <option value="downloads">下载目录</option>
-          <option value="git_activity">Git Activity</option>
+          <option v-for="descriptor in descriptors" :key="descriptor.type" :value="descriptor.type">
+            {{ descriptor.name }}
+          </option>
         </select>
       </div>
       <div class="form-group">
         <label>名称</label>
         <input v-model="newSource.name" type="text" class="filter-input" placeholder="显示名称" />
+        <div v-if="fieldErrors.name" class="field-error">{{ fieldErrors.name }}</div>
       </div>
       <div class="form-group">
         <label>配置 (JSON)</label>
         <textarea v-model="newSource.config_json" class="config-textarea" rows="5" :placeholder="configPlaceholder"></textarea>
+        <div class="config-actions">
+          <button type="button" class="btn-secondary" @click="fillDescriptorExample">填充示例配置</button>
+          <button type="button" class="btn-secondary" @click="fillDescriptorDefaults">填充默认配置</button>
+        </div>
+        <div v-if="fieldErrors.config_json" class="field-error">{{ fieldErrors.config_json }}</div>
       </div>
+      <div v-if="selectedDescriptor" class="descriptor-panel">
+        <div class="descriptor-title-row">
+          <h3>{{ selectedDescriptor.name }}</h3>
+          <span class="descriptor-platforms">{{ selectedDescriptor.supported_platforms.join(' / ') }}</span>
+        </div>
+        <p class="descriptor-description">{{ selectedDescriptor.description }}</p>
+
+        <div class="descriptor-capabilities">
+          <span class="descriptor-badge" :class="{ active: selectedDescriptor.capabilities.manual_sync }">支持手动同步</span>
+          <span class="descriptor-badge" :class="{ active: selectedDescriptor.capabilities.requires_external_token }">依赖外部 Token</span>
+          <span class="descriptor-badge" :class="{ active: selectedDescriptor.capabilities.requires_local_path }">依赖本地路径</span>
+          <span class="descriptor-badge" :class="{ active: selectedDescriptor.capabilities.has_default_config }">提供默认配置</span>
+        </div>
+
+        <div class="descriptor-section">
+          <h4>配置字段</h4>
+          <ul class="descriptor-field-list">
+            <li v-for="field in selectedDescriptor.fields" :key="field.name">
+              <div class="descriptor-field-header">
+                <strong>{{ field.label }}</strong>
+                <span class="descriptor-field-key">{{ field.name }}</span>
+                <span v-if="field.required" class="descriptor-mini-badge required">必填</span>
+                <span v-if="field.sensitive" class="descriptor-mini-badge sensitive">敏感</span>
+                <span v-if="field.advanced" class="descriptor-mini-badge advanced">高级</span>
+              </div>
+              <div class="descriptor-field-meta">
+                {{ field.description }}
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div v-if="selectedDescriptor.runtime.prerequisites?.length" class="descriptor-section">
+          <h4>前置条件</h4>
+          <ul class="descriptor-hint-list">
+            <li v-for="item in selectedDescriptor.runtime.prerequisites" :key="item">{{ item }}</li>
+          </ul>
+        </div>
+
+        <div v-if="selectedDescriptor.runtime.common_failures?.length" class="descriptor-section">
+          <h4>常见失败</h4>
+          <ul class="descriptor-hint-list">
+            <li v-for="item in selectedDescriptor.runtime.common_failures" :key="item">{{ item }}</li>
+          </ul>
+        </div>
+      </div>
+      <ul v-if="fieldErrorEntries.length" class="field-error-list">
+        <li v-for="[field, message] in fieldErrorEntries" :key="field">
+          <strong>{{ field }}</strong>：{{ message }}
+        </li>
+      </ul>
       <button class="btn-primary" @click="addSource">创建</button>
     </div>
 
@@ -36,7 +93,7 @@
     <div v-else class="source-list">
       <div v-for="src in sources" :key="src.id" class="source-card card">
         <div class="source-header">
-          <span class="source-type-badge">{{ src.type }}</span>
+          <span class="source-type-badge">{{ descriptorName(src.type) }}</span>
           <span class="source-name">{{ src.name }}</span>
           <label class="toggle">
             <input type="checkbox" :checked="src.enabled" @change="toggleEnabled(src)" />
@@ -66,22 +123,20 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import { sourcesApi } from '@/api/sources'
-import type { Source } from '@/types/api'
+import type { FieldError, Source, SourceDescriptor } from '@/types/api'
 
 const sources = ref<Source[]>([])
+const descriptors = ref<SourceDescriptor[]>([])
 const loading = ref(false)
 const showAddForm = ref(false)
 const syncing = ref<Record<number, boolean>>({})
+const formError = ref('')
+const fieldErrors = ref<Record<string, string>>({})
 
 const newSource = ref({ type: 'github_stars', name: '', config_json: '{}' })
-
-const configPlaceholders: Record<string, string> = {
-  github_stars: '{"token":"env:GITHUB_TOKEN","username":"your_name","per_page":100}',
-  browser_history: '{"browser":"chrome","profile":"Default","limit":200}',
-  downloads: '{"path":"~/Downloads","days":7,"limit":100}',
-  git_activity: '{"roots":["~/code"],"max_repos":50,"max_commits_per_repo":20}',
-}
-const configPlaceholder = computed(() => configPlaceholders[newSource.value.type] ?? '{}')
+const selectedDescriptor = computed(() => descriptors.value.find((item) => item.type === newSource.value.type) ?? null)
+const configPlaceholder = computed(() => stringifyConfig(selectedDescriptor.value?.example_config ?? selectedDescriptor.value?.default_config ?? {}))
+const fieldErrorEntries = computed(() => Object.entries(fieldErrors.value))
 
 async function load() {
   loading.value = true
@@ -92,11 +147,23 @@ async function load() {
   }
 }
 
+async function loadDescriptors() {
+  descriptors.value = await sourcesApi.listDescriptors()
+  if (descriptors.value.length > 0 && !descriptors.value.some((item) => item.type === newSource.value.type)) {
+    newSource.value.type = descriptors.value[0].type
+  }
+}
+
 async function addSource() {
-  await sourcesApi.create(newSource.value)
-  showAddForm.value = false
-  newSource.value = { type: 'github_stars', name: '', config_json: '{}' }
-  await load()
+  resetErrors()
+  try {
+    await sourcesApi.create(newSource.value)
+    showAddForm.value = false
+    newSource.value = { type: descriptors.value[0]?.type ?? 'github_stars', name: '', config_json: '{}' }
+    await load()
+  } catch (error: any) {
+    applyFormError(error)
+  }
 }
 
 async function toggleEnabled(src: Source) {
@@ -126,5 +193,46 @@ function formatDate(iso: string): string {
   })
 }
 
-onMounted(load)
+function descriptorName(type: string): string {
+  return descriptors.value.find((item) => item.type === type)?.name ?? type
+}
+
+function fillDescriptorExample() {
+  if (selectedDescriptor.value?.example_config) {
+    newSource.value.config_json = stringifyConfig(selectedDescriptor.value.example_config)
+  }
+}
+
+function fillDescriptorDefaults() {
+  if (selectedDescriptor.value?.default_config) {
+    newSource.value.config_json = stringifyConfig(selectedDescriptor.value.default_config)
+  }
+}
+
+function stringifyConfig(config: Record<string, unknown>): string {
+  return JSON.stringify(config, null, 2)
+}
+
+function resetErrors() {
+  formError.value = ''
+  fieldErrors.value = {}
+}
+
+function applyFormError(error: any) {
+  const data = error?.response?.data
+  formError.value = data?.error ?? '保存数据源失败'
+
+  const nextErrors: Record<string, string> = {}
+  const items = Array.isArray(data?.field_errors) ? data.field_errors as FieldError[] : []
+  for (const item of items) {
+    if (!nextErrors[item.field]) {
+      nextErrors[item.field] = item.message
+    }
+  }
+  fieldErrors.value = nextErrors
+}
+
+onMounted(async () => {
+  await Promise.all([load(), loadDescriptors()])
+})
 </script>

@@ -12,6 +12,7 @@ import (
 	"github.com/conteman/trace-hub/internal/repository"
 	"github.com/conteman/trace-hub/internal/scheduler"
 	"github.com/conteman/trace-hub/internal/service"
+	"github.com/conteman/trace-hub/internal/sourceconfig"
 )
 
 // Container holds all application-level singletons.
@@ -30,11 +31,12 @@ func Wire(db *gorm.DB, cfg *config.Config) *Container {
 	eventRepo := repository.NewEventRepository(db)
 	rawRepo := repository.NewRawRecordRepository(db)
 	syncRunRepo := repository.NewSyncRunRepository(db)
+	registry := sourceconfig.NewRegistry()
 
 	// Services
-	syncSvc := service.NewSyncService(sourceRepo, eventRepo, rawRepo, syncRunRepo)
+	syncSvc := service.NewSyncServiceWithRegistry(sourceRepo, eventRepo, rawRepo, syncRunRepo, registry)
 	dashSvc := service.NewDashboardService(eventRepo)
-	sourceSvc := service.NewSourceService(sourceRepo)
+	sourceSvc := service.NewSourceServiceWithRegistry(sourceRepo, registry)
 
 	// Register collectors + normalizers
 	syncSvc.Register(github.New(), github.NewNormalizer())

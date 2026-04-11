@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -10,13 +11,25 @@ import (
 
 	"github.com/conteman/trace-hub/internal/model"
 	"github.com/conteman/trace-hub/internal/service"
+	"github.com/conteman/trace-hub/internal/sourceconfig"
 )
+
+type createSourceRequest struct {
+	Type       string `json:"type"`
+	Name       string `json:"name"`
+	Enabled    *bool  `json:"enabled"`
+	ConfigJSON string `json:"config_json"`
+}
 
 type updateSourceRequest struct {
 	Type       *string `json:"type"`
 	Name       *string `json:"name"`
 	Enabled    *bool   `json:"enabled"`
 	ConfigJSON *string `json:"config_json"`
+}
+
+type validateConfigRequest struct {
+	ConfigJSON string `json:"config_json"`
 }
 
 // SourceHandler handles HTTP requests for Sources.
@@ -40,15 +53,58 @@ func (h *SourceHandler) List(c *gin.Context) {
 	c.JSON(http.StatusOK, sources)
 }
 
-// Create creates a new source.
-func (h *SourceHandler) Create(c *gin.Context) {
-	var src model.Source
-	if err := c.ShouldBindJSON(&src); err != nil {
+// ListDescriptors returns all registered source descriptors.
+func (h *SourceHandler) ListDescriptors(c *gin.Context) {
+	c.JSON(http.StatusOK, h.sourceSvc.ListDescriptors())
+}
+
+// GetDescriptor returns a descriptor by source type.
+func (h *SourceHandler) GetDescriptor(c *gin.Context) {
+	descriptor, ok := h.sourceSvc.GetDescriptor(c.Param("type"))
+	if !ok {
+		c.JSON(http.StatusNotFound, gin.H{"error": "未找到对应的数据源 descriptor"})
+		return
+	}
+	c.JSON(http.StatusOK, descriptor)
+}
+
+// ValidateDescriptor validates source config_json against a descriptor.
+func (h *SourceHandler) ValidateDescriptor(c *gin.Context) {
+	var req validateConfigRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+
+	result, err := h.sourceSvc.ValidateConfig(c.Param("type"), req.ConfigJSON)
+	if err != nil {
+		h.writeSourceError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, result)
+}
+
+// Create creates a new source.
+func (h *SourceHandler) Create(c *gin.Context) {
+	var req createSourceRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	enabled := true
+	if req.Enabled != nil {
+		enabled = *req.Enabled
+	}
+	src := model.Source{
+		Type:       req.Type,
+		Name:       req.Name,
+		Enabled:    enabled,
+		ConfigJSON: req.ConfigJSON,
+	}
+
 	if err := h.sourceSvc.Create(c.Request.Context(), &src); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		h.writeSourceError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, src)
@@ -74,7 +130,7 @@ func (h *SourceHandler) Update(c *gin.Context) {
 		ConfigJSON: req.ConfigJSON,
 	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		h.writeSourceError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, src)
@@ -109,4 +165,16 @@ func (h *SourceHandler) Delete(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "deleted"})
+}
+
+func (h *SourceHandler) writeSourceError(c *gin.Context, err error) {
+	var validationErr *sourceconfig.ValidationError
+	if errors.As(err, &validationErr) {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error":        validationErr.Message,
+			"field_errors": validationErr.FieldErrors,
+		})
+		return
+	}
+	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 }

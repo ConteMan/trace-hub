@@ -17,6 +17,7 @@
 | F-006 | 前端四视图（Overview/Timeline/Sources/Debug） | done | 2026-04-01 |
 | F-007 | 本地闭环自测与可观测性基础建设 | done | 2026-04-11 |
 | F-008 | 开源标准化与产品路线基础建设 | done | 2026-04-11 |
+| F-009 | 数据源标准格式与统一抽象 | done | 2026-04-11 |
 
 ---
 
@@ -35,6 +36,8 @@
 本地启动单进程，访问 http://127.0.0.1:18423，可看到 GitHub Stars、浏览器历史、下载文件、本地 Git 提交的统一事件流。
 
 **后续方向**（暂不排期）：
+- 基于 descriptor 的 GUI 动态表单（F-010）
+- 首次启动与空状态引导（F-011）
 - Arc 浏览器支持
 - 增量同步 cursor（GitHub connector）
 - 更多 connector（Readwise、Obsidian 等）
