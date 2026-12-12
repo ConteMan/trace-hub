@@ -24,14 +24,10 @@ func New(svc *service.SyncService, cfg *config.Config) *Scheduler {
 
 // Start launches background goroutines for each source type.
 func (s *Scheduler) Start(ctx context.Context) {
-	if !s.cfg.Scheduler.Enabled {
+	if !s.enabled() {
 		log.Println("[scheduler] disabled by config")
-		return
 	}
-
-	for sourceType, interval := range s.sourceIntervals() {
-		go s.loop(ctx, sourceType, interval)
-	}
+	go s.loopDue(ctx)
 }
 
 func (s *Scheduler) sourceIntervals() map[string]time.Duration {
@@ -49,6 +45,9 @@ func (s *Scheduler) loop(ctx context.Context, sourceType string, interval time.D
 	for {
 		select {
 		case <-ticker.C:
+			if !s.enabled() {
+				continue
+			}
 			if err := s.syncSvc.SyncByType(ctx, sourceType); err != nil {
 				log.Printf("[scheduler] sync %s: %v", sourceType, err)
 			}
@@ -58,6 +57,38 @@ func (s *Scheduler) loop(ctx context.Context, sourceType string, interval time.D
 			return
 		}
 	}
+}
+
+func (s *Scheduler) loopDue(ctx context.Context) {
+	for {
+		timer := time.NewTimer(s.pollInterval())
+		select {
+		case <-timer.C:
+			if !s.enabled() {
+				continue
+			}
+			if err := s.syncSvc.SyncDueEnabled(ctx, time.Now().UTC()); err != nil {
+				log.Printf("[scheduler] sync due sources: %v", err)
+			}
+		case <-s.stop:
+			timer.Stop()
+			return
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		}
+	}
+}
+
+func (s *Scheduler) pollInterval() time.Duration {
+	if s.cfg == nil || s.cfg.Scheduler.PollIntervalSeconds <= 0 {
+		return time.Minute
+	}
+	return time.Duration(s.cfg.Scheduler.PollIntervalSeconds) * time.Second
+}
+
+func (s *Scheduler) enabled() bool {
+	return s.cfg != nil && s.cfg.Scheduler.Enabled
 }
 
 // Stop signals all goroutines to exit.

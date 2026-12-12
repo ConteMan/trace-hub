@@ -4,6 +4,7 @@ export interface Source {
   name: string
   enabled: boolean
   config_json?: string
+  sync_interval_minutes: number
   last_sync_at?: string
   last_status?: string
   last_error?: string
@@ -46,6 +47,12 @@ export interface SourceDescriptor {
     requires_local_path: boolean
     has_default_config: boolean
   }
+  events: Array<{
+    event_type: string
+    object_type: string
+    label: string
+  }>
+  default_sync_interval_minutes: number
   fields: SourceDescriptorField[]
   default_config?: Record<string, unknown>
   example_config?: Record<string, unknown>
@@ -88,10 +95,14 @@ export interface SyncRun {
   id: number
   source_id: number
   status: string
+  trigger?: string
+  request_id?: string
   started_at: string
   finished_at?: string
   items_fetched: number
   items_written: number
+  error_code?: string
+  error_phase?: string
   error_message?: string
   created_at: string
 }
@@ -99,6 +110,7 @@ export interface SyncRun {
 export interface RawRecord {
   id: number
   source_id: number
+  sync_run_id?: number
   external_id: string
   payload_json: string
   fetched_at: string
@@ -132,9 +144,42 @@ export interface EventFilter {
   page_size?: number
   from?: string
   to?: string
+  sort_by?: 'occurred_at' | 'created_at'
+  sort_dir?: 'asc' | 'desc'
+}
+
+export interface EventCalendarDay {
+  date: string
+  count: number
 }
 
 export interface RecentGroup {
   event_type: string
   items: Event[]
+}
+
+export interface EventDetail {
+  event: Event
+  source?: Source
+  raw_record?: RawRecord
+}
+
+export interface Settings {
+  server_host: string
+  server_port: number
+  database_path: string
+  log_level: string
+  scheduler_enabled: boolean
+  scheduler_poll_interval_seconds: number
+}
+
+export interface SettingField {
+  key: keyof Settings
+  label: string
+  requires_restart: boolean
+}
+
+export interface SettingsResponse {
+  settings: Settings
+  fields: SettingField[]
 }

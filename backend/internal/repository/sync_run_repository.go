@@ -30,7 +30,20 @@ type SyncRunPage struct {
 	Total    int64
 }
 
+type SyncRunFilter struct {
+	SourceID uint
+	Status   string
+	Page     int
+	PageSize int
+}
+
 func (r *SyncRunRepository) List(page, pageSize int) (*SyncRunPage, error) {
+	return r.ListFiltered(SyncRunFilter{Page: page, PageSize: pageSize})
+}
+
+func (r *SyncRunRepository) ListFiltered(filter SyncRunFilter) (*SyncRunPage, error) {
+	page := filter.Page
+	pageSize := filter.PageSize
 	if page <= 0 {
 		page = 1
 	}
@@ -38,12 +51,20 @@ func (r *SyncRunRepository) List(page, pageSize int) (*SyncRunPage, error) {
 		pageSize = 20
 	}
 
+	q := r.db.Model(&model.SyncRun{})
+	if filter.SourceID > 0 {
+		q = q.Where("source_id = ?", filter.SourceID)
+	}
+	if filter.Status != "" {
+		q = q.Where("status = ?", filter.Status)
+	}
+
 	var total int64
-	r.db.Model(&model.SyncRun{}).Count(&total)
+	q.Count(&total)
 
 	var items []model.SyncRun
 	offset := (page - 1) * pageSize
-	err := r.db.Order("started_at DESC").
+	err := q.Order("started_at DESC").
 		Limit(pageSize).Offset(offset).
 		Find(&items).Error
 
@@ -53,6 +74,14 @@ func (r *SyncRunRepository) List(page, pageSize int) (*SyncRunPage, error) {
 		PageSize: pageSize,
 		Total:    total,
 	}, err
+}
+
+func (r *SyncRunRepository) GetByID(id uint) (*model.SyncRun, error) {
+	var run model.SyncRun
+	if err := r.db.First(&run, id).Error; err != nil {
+		return nil, err
+	}
+	return &run, nil
 }
 
 func (r *SyncRunRepository) ListBySource(sourceID uint, page, pageSize int) (*SyncRunPage, error) {

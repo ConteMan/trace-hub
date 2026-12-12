@@ -14,8 +14,14 @@ export const dashboardApi = {
 }
 
 export const debugApi = {
-  syncRuns(page = 1, pageSize = 20): Promise<PageResult<SyncRun>> {
-    return http.get('/api/sync-runs', { params: { page, page_size: pageSize } }).then((r) => r.data)
+  syncRuns(page = 1, pageSize = 20, filters: { source_id?: number; status?: string } = {}): Promise<PageResult<SyncRun>> {
+    return http.get('/api/sync-runs', { params: { page, page_size: pageSize, ...filters } }).then((r) => r.data)
+  },
+  syncRun(id: number): Promise<SyncRun> {
+    return http.get(`/api/sync-runs/${id}`).then((r) => r.data)
+  },
+  rawRecordsBySyncRun(id: number, page = 1, pageSize = 20): Promise<PageResult<RawRecord>> {
+    return http.get(`/api/sync-runs/${id}/raw-records`, { params: { page, page_size: pageSize } }).then((r) => r.data)
   },
   rawRecord(id: number): Promise<RawRecord> {
     return http.get(`/api/raw-records/${id}`).then((r) => r.data)

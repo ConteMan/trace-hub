@@ -25,3 +25,13 @@ func TestSourceIntervals_UsesCanonicalSourceTypes(t *testing.T) {
 		t.Fatalf("downloads interval = %v, want %v", intervals[model.SourceTypeDownloads], 15*time.Minute)
 	}
 }
+
+func TestPollInterval_UsesConfigurableSeconds(t *testing.T) {
+	cfg := &config.Config{}
+	cfg.Scheduler.PollIntervalSeconds = 15
+
+	s := &Scheduler{cfg: cfg}
+	if got, want := s.pollInterval(), 15*time.Second; got != want {
+		t.Fatalf("poll interval = %v, want %v", got, want)
+	}
+}

@@ -101,6 +101,8 @@ func localizeEN(code string, meta map[string]any) string {
 		return "Event not found."
 	case "raw_record_not_found":
 		return "Raw record not found."
+	case "sync_run_not_found":
+		return "Sync run not found."
 	case "source_descriptor_not_found":
 		return "Source descriptor not found."
 	case "validation_failed":
@@ -137,6 +139,8 @@ func localizeEN(code string, meta map[string]any) string {
 		return "config_json must be valid JSON."
 	case "json_object_required":
 		return "config_json must be a JSON object."
+	case "invalid_settings":
+		return "Settings value is invalid."
 	case "internal_server_error":
 		return "Internal server error."
 	default:
@@ -154,6 +158,8 @@ func localizeZH(code string, meta map[string]any) string {
 		return "未找到对应事件。"
 	case "raw_record_not_found":
 		return "未找到对应原始记录。"
+	case "sync_run_not_found":
+		return "未找到对应同步记录。"
 	case "source_descriptor_not_found":
 		return "未找到对应的数据源 descriptor。"
 	case "validation_failed":
@@ -190,6 +196,8 @@ func localizeZH(code string, meta map[string]any) string {
 		return "config_json 必须是合法 JSON。"
 	case "json_object_required":
 		return "config_json 必须是 JSON 对象。"
+	case "invalid_settings":
+		return "设置值不合法。"
 	case "internal_server_error":
 		return "服务器内部错误。"
 	default:

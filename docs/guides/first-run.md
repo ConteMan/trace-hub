@@ -63,16 +63,27 @@ app:
 
 scheduler:
   enabled: true
+  poll_interval_seconds: 60
 ```
 
 默认优先监听 `127.0.0.1:18423`。若该端口已被占用，trace-hub 会自动顺延到下一个可用端口，并在启动日志中打印实际地址。
+
+## GUI 优先的建议操作路径
+
+1. 启动服务并打开首页
+2. 如果 Overview 显示空状态，点击“配置数据源”
+3. 在 Sources 页选择数据源类型，通过结构化表单填写配置
+4. 设置同步间隔并保存
+5. 使用“立即同步”触发一次同步
+6. 如果失败，从 source 卡片进入 Diagnostics 查看失败阶段、错误码、request_id 和 raw record
+7. 需要调整后台同步、调度扫描间隔、日志级别或端口时，到 Settings 页操作
 
 ## 常见 source 配置示例
 
 ### GitHub Stars
 
 ```json
-{"username":"YOUR_NAME","token":"env:GITHUB_TOKEN","per_page":100}
+{"username":"YOUR_NAME","token":"your_github_pat_here","per_page":100}
 ```
 
 ### Browser History
@@ -92,14 +103,6 @@ scheduler:
 ```json
 {"roots":["~/Projects"],"max_repos":50,"max_commits_per_repo":20}
 ```
-
-## GUI 优先的建议操作路径
-
-1. 启动服务并打开首页
-2. 先看 Overview 和 Timeline，理解活动流结构
-3. 打开 Sources 页，通过 GUI 添加或修改 source
-4. 使用“立即同步”触发一次同步
-5. 如果失败，到 Debug 页查看 `sync_runs` 与 `raw_records`
 
 ## 后续体验要求
 

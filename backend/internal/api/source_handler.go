@@ -15,17 +15,19 @@ import (
 )
 
 type createSourceRequest struct {
-	Type       string `json:"type"`
-	Name       string `json:"name"`
-	Enabled    *bool  `json:"enabled"`
-	ConfigJSON string `json:"config_json"`
+	Type                string `json:"type"`
+	Name                string `json:"name"`
+	Enabled             *bool  `json:"enabled"`
+	ConfigJSON          string `json:"config_json"`
+	SyncIntervalMinutes int    `json:"sync_interval_minutes"`
 }
 
 type updateSourceRequest struct {
-	Type       *string `json:"type"`
-	Name       *string `json:"name"`
-	Enabled    *bool   `json:"enabled"`
-	ConfigJSON *string `json:"config_json"`
+	Type                *string `json:"type"`
+	Name                *string `json:"name"`
+	Enabled             *bool   `json:"enabled"`
+	ConfigJSON          *string `json:"config_json"`
+	SyncIntervalMinutes *int    `json:"sync_interval_minutes"`
 }
 
 type validateConfigRequest struct {
@@ -97,10 +99,11 @@ func (h *SourceHandler) Create(c *gin.Context) {
 		enabled = *req.Enabled
 	}
 	src := model.Source{
-		Type:       req.Type,
-		Name:       req.Name,
-		Enabled:    enabled,
-		ConfigJSON: req.ConfigJSON,
+		Type:                req.Type,
+		Name:                req.Name,
+		Enabled:             enabled,
+		ConfigJSON:          req.ConfigJSON,
+		SyncIntervalMinutes: req.SyncIntervalMinutes,
 	}
 
 	if err := h.sourceSvc.Create(c.Request.Context(), &src); err != nil {
@@ -124,10 +127,11 @@ func (h *SourceHandler) Update(c *gin.Context) {
 		return
 	}
 	src, err := h.sourceSvc.Patch(c.Request.Context(), uint(id), service.SourcePatch{
-		Type:       req.Type,
-		Name:       req.Name,
-		Enabled:    req.Enabled,
-		ConfigJSON: req.ConfigJSON,
+		Type:                req.Type,
+		Name:                req.Name,
+		Enabled:             req.Enabled,
+		ConfigJSON:          req.ConfigJSON,
+		SyncIntervalMinutes: req.SyncIntervalMinutes,
 	})
 	if err != nil {
 		h.writeSourceError(c, err)
@@ -144,8 +148,10 @@ func (h *SourceHandler) TriggerSync(c *gin.Context) {
 		apierror.BadRequest(c, "invalid_id", nil)
 		return
 	}
+	requestID, _ := c.Get("X-Request-ID")
+	requestIDString, _ := requestID.(string)
 	go func() {
-		if err := h.syncSvc.SyncSource(context.Background(), uint(id)); err != nil {
+		if err := h.syncSvc.SyncSourceWithTrigger(context.Background(), uint(id), "manual", requestIDString); err != nil {
 			log.Printf("[sync] trigger source=%d error=%v", id, err)
 		}
 	}()

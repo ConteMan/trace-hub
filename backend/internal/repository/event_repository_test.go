@@ -87,6 +87,84 @@ func TestEventRepository_ListFilterByEventType(t *testing.T) {
 	}
 }
 
+func TestEventRepository_ListSortsByWhitelistedFields(t *testing.T) {
+	db := setupTestDB(t)
+	repo := NewEventRepository(db)
+
+	now := time.Date(2026, 5, 31, 12, 0, 0, 0, time.UTC)
+	items := []model.Event{
+		{SourceID: 1, EventType: "visit", ObjectType: "webpage", Title: "old occurred, new created", OccurredAt: now.Add(-2 * time.Hour), CreatedAt: now.Add(2 * time.Hour), Fingerprint: "fp-sort-1"},
+		{SourceID: 1, EventType: "visit", ObjectType: "webpage", Title: "new occurred, old created", OccurredAt: now.Add(-1 * time.Hour), CreatedAt: now.Add(1 * time.Hour), Fingerprint: "fp-sort-2"},
+	}
+	for _, item := range items {
+		if err := db.Create(&item).Error; err != nil {
+			t.Fatalf("create event: %v", err)
+		}
+	}
+
+	page, err := repo.List(EventFilter{Page: 1, PageSize: 10, SortBy: "created_at", SortDir: "asc"})
+	if err != nil {
+		t.Fatalf("list sort created_at asc: %v", err)
+	}
+	if got := page.Items[0].Title; got != "new occurred, old created" {
+		t.Fatalf("first title = %q, want created_at asc item", got)
+	}
+
+	page, err = repo.List(EventFilter{Page: 1, PageSize: 10, SortBy: "not_allowed", SortDir: "sideways"})
+	if err != nil {
+		t.Fatalf("list sort defaults: %v", err)
+	}
+	if got := page.Items[0].Title; got != "new occurred, old created" {
+		t.Fatalf("first title = %q, want occurred_at desc default", got)
+	}
+}
+
+func TestEventRepository_CalendarFiltersAndGroupsByDay(t *testing.T) {
+	db := setupTestDB(t)
+	repo := NewEventRepository(db)
+
+	chrome := model.Source{Type: "browser_history", Name: "Chrome", Enabled: true}
+	github := model.Source{Type: "github_stars", Name: "GitHub", Enabled: true}
+	if err := db.Create(&chrome).Error; err != nil {
+		t.Fatalf("create chrome source: %v", err)
+	}
+	if err := db.Create(&github).Error; err != nil {
+		t.Fatalf("create github source: %v", err)
+	}
+
+	base := time.Date(2026, 5, 31, 10, 0, 0, 0, time.UTC)
+	events := []model.Event{
+		{SourceID: chrome.ID, EventType: "visit", ObjectType: "webpage", Title: "Alpha page", Summary: "music", OccurredAt: base, Fingerprint: "fp-cal-1"},
+		{SourceID: chrome.ID, EventType: "visit", ObjectType: "webpage", Title: "Beta page", Summary: "music", OccurredAt: base.Add(2 * time.Hour), Fingerprint: "fp-cal-2"},
+		{SourceID: github.ID, EventType: "star", ObjectType: "repo", Title: "Alpha repo", OccurredAt: base.AddDate(0, 0, -1), Fingerprint: "fp-cal-3"},
+		{SourceID: chrome.ID, EventType: "download", ObjectType: "file", Title: "Alpha file", OccurredAt: base.AddDate(0, 0, -2), Fingerprint: "fp-cal-4"},
+	}
+	for _, event := range events {
+		if err := db.Create(&event).Error; err != nil {
+			t.Fatalf("create event: %v", err)
+		}
+	}
+
+	from := base.AddDate(0, 0, -1)
+	to := base.Add(23 * time.Hour)
+	days, err := repo.Calendar(EventCalendarFilter{
+		SourceType: "browser_history",
+		EventType:  "visit",
+		Query:      "music",
+		From:       &from,
+		To:         &to,
+	})
+	if err != nil {
+		t.Fatalf("calendar: %v", err)
+	}
+	if len(days) != 1 {
+		t.Fatalf("len(days) = %d, want 1: %#v", len(days), days)
+	}
+	if days[0].Date != "2026-05-31" || days[0].Count != 2 {
+		t.Fatalf("day = %#v, want 2026-05-31 count 2", days[0])
+	}
+}
+
 func TestEventRepository_GetByID(t *testing.T) {
 	db := setupTestDB(t)
 	repo := NewEventRepository(db)

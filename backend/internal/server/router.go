@@ -15,6 +15,7 @@ func NewRouter(
 	eventH *api.EventHandler,
 	dashH *api.DashboardHandler,
 	syncH *api.SyncHandler,
+	settingsH *api.SettingsHandler,
 	distDir string,
 ) *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
@@ -48,6 +49,8 @@ func NewRouter(
 		v1.POST("/sources/:id/sync", sourceH.TriggerSync)
 
 		// Events
+		v1.GET("/events/calendar", eventH.Calendar)
+		v1.GET("/events/:id/detail", eventH.GetDetail)
 		v1.GET("/events", eventH.List)
 		v1.GET("/events/:id", eventH.GetByID)
 
@@ -58,7 +61,13 @@ func NewRouter(
 
 		// Sync runs + raw records
 		v1.GET("/sync-runs", syncH.ListRuns)
+		v1.GET("/sync-runs/:id", syncH.GetRun)
+		v1.GET("/sync-runs/:id/raw-records", syncH.ListRawRecordsByRun)
 		v1.GET("/raw-records/:id", syncH.GetRawRecord)
+
+		// Settings
+		v1.GET("/settings", settingsH.Get)
+		v1.PATCH("/settings", settingsH.Patch)
 	}
 
 	// Serve Vue SPA static files (catch-all, must be after API routes).

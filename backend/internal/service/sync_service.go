@@ -26,6 +26,27 @@ type SyncService struct {
 	registry    *sourceconfig.Registry
 }
 
+// SyncError carries diagnostics for a failed sync phase.
+type SyncError struct {
+	Phase string
+	Code  string
+	Err   error
+}
+
+func (e *SyncError) Error() string {
+	if e == nil || e.Err == nil {
+		return ""
+	}
+	return e.Err.Error()
+}
+
+func (e *SyncError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Err
+}
+
 func NewSyncService(
 	sourceRepo *repository.SourceRepository,
 	eventRepo *repository.EventRepository,
@@ -59,8 +80,13 @@ func (s *SyncService) Register(c collector.Collector, n collector.Normalizer) {
 	s.normalizers[c.SourceType()] = n
 }
 
-// SyncSource executes the 9-step sync pipeline for source with the given ID.
+// SyncSource executes the sync pipeline for source with the given ID.
 func (s *SyncService) SyncSource(ctx context.Context, sourceID uint) error {
+	return s.SyncSourceWithTrigger(ctx, sourceID, "manual", "")
+}
+
+// SyncSourceWithTrigger records the trigger and request id for diagnostics.
+func (s *SyncService) SyncSourceWithTrigger(ctx context.Context, sourceID uint, trigger, requestID string) error {
 	src, err := s.sourceRepo.GetByID(ctx, sourceID)
 	if err != nil {
 		return fmt.Errorf("sync: source %d not found: %w", sourceID, err)
@@ -81,6 +107,8 @@ func (s *SyncService) SyncSource(ctx context.Context, sourceID uint) error {
 	run := &model.SyncRun{
 		SourceID:  sourceID,
 		Status:    "running",
+		Trigger:   trigger,
+		RequestID: requestID,
 		StartedAt: now,
 	}
 	if err := s.syncRunRepo.Create(run); err != nil {
@@ -95,6 +123,10 @@ func (s *SyncService) SyncSource(ctx context.Context, sourceID uint) error {
 	if syncErr != nil {
 		run.Status = "failed"
 		run.ErrorMessage = syncErr.Error()
+		if diag, ok := syncErr.(*SyncError); ok {
+			run.ErrorPhase = diag.Phase
+			run.ErrorCode = diag.Code
+		}
 	} else {
 		run.Status = "success"
 	}
@@ -123,7 +155,7 @@ func (s *SyncService) runPipeline(
 ) error {
 	validation, err := s.registry.Validate(src.Type, src.ConfigJSON)
 	if err != nil {
-		return fmt.Errorf("validate config: %w", err)
+		return &SyncError{Phase: "validate_config", Code: "validation_failed", Err: fmt.Errorf("validate config: %w", err)}
 	}
 
 	cfg := collector.SourceConfig{
@@ -135,7 +167,7 @@ func (s *SyncService) runPipeline(
 	// Step 2: collect.
 	items, err := c.Collect(ctx, cfg)
 	if err != nil {
-		return fmt.Errorf("collect: %w", err)
+		return &SyncError{Phase: "collect", Code: "collect_failed", Err: fmt.Errorf("collect: %w", err)}
 	}
 
 	run.ItemsFetched = len(items)
@@ -144,7 +176,7 @@ func (s *SyncService) runPipeline(
 	// Step 3: normalise.
 	eventInputs, rawInputs, err := n.Normalize(items, src.ID)
 	if err != nil {
-		return fmt.Errorf("normalize: %w", err)
+		return &SyncError{Phase: "normalize", Code: "normalize_failed", Err: fmt.Errorf("normalize: %w", err)}
 	}
 
 	// Step 4: persist raw records.
@@ -152,6 +184,7 @@ func (s *SyncService) runPipeline(
 	for _, ri := range rawInputs {
 		rawRecords = append(rawRecords, model.RawRecord{
 			SourceID:    ri.SourceID,
+			SyncRunID:   &run.ID,
 			ExternalID:  ri.ExternalID,
 			PayloadJSON: ri.PayloadJSON,
 			FetchedAt:   ri.FetchedAt,
@@ -166,7 +199,7 @@ func (s *SyncService) runPipeline(
 	for _, ei := range eventInputs {
 		exists, err := s.eventRepo.FingerprintExists(ei.Fingerprint)
 		if err != nil {
-			return fmt.Errorf("check fingerprint: %w", err)
+			return &SyncError{Phase: "deduplicate", Code: "deduplicate_failed", Err: fmt.Errorf("check fingerprint: %w", err)}
 		}
 		if exists {
 			continue
@@ -189,7 +222,7 @@ func (s *SyncService) runPipeline(
 
 	written, err := s.eventRepo.BulkUpsert(newEvents)
 	if err != nil {
-		return fmt.Errorf("bulk upsert events: %w", err)
+		return &SyncError{Phase: "persist_events", Code: "persist_events_failed", Err: fmt.Errorf("bulk upsert events: %w", err)}
 	}
 
 	run.ItemsWritten = written
@@ -215,7 +248,7 @@ func (s *SyncService) SyncAllEnabled(ctx context.Context) error {
 		if _, ok := s.collectors[src.Type]; !ok {
 			continue
 		}
-		if err := s.SyncSource(ctx, src.ID); err != nil {
+		if err := s.SyncSourceWithTrigger(ctx, src.ID, "manual", ""); err != nil {
 			log.Printf("[sync] source %d (%s) error: %v", src.ID, src.Type, err)
 		}
 	}
@@ -236,11 +269,45 @@ func (s *SyncService) SyncByType(ctx context.Context, sourceType string) error {
 		if !src.Enabled {
 			continue
 		}
-		if err := s.SyncSource(ctx, src.ID); err != nil {
+		if err := s.SyncSourceWithTrigger(ctx, src.ID, "scheduler", ""); err != nil {
 			log.Printf("[sync] source %d (%s) error: %v", src.ID, src.Type, err)
 		}
 	}
 	return nil
+}
+
+// SyncDueEnabled runs enabled sources whose per-source interval has elapsed.
+func (s *SyncService) SyncDueEnabled(ctx context.Context, now time.Time) error {
+	sources, err := s.sourceRepo.List(ctx)
+	if err != nil {
+		return err
+	}
+	for _, src := range sources {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if !src.Enabled || !s.sourceDue(src, now) {
+			continue
+		}
+		if _, ok := s.collectors[src.Type]; !ok {
+			continue
+		}
+		if err := s.SyncSourceWithTrigger(ctx, src.ID, "scheduler", ""); err != nil {
+			log.Printf("[sync] source %d (%s) error: %v", src.ID, src.Type, err)
+		}
+	}
+	return nil
+}
+
+func (s *SyncService) sourceDue(src model.Source, now time.Time) bool {
+	interval := src.SyncIntervalMinutes
+	if interval <= 0 {
+		interval = s.registry.DefaultSyncIntervalMinutes(src.Type)
+	}
+	if src.LastSyncAt == nil {
+		return true
+	}
+	return now.UTC().Sub(src.LastSyncAt.UTC()) >= time.Duration(interval)*time.Minute
 }
 
 // resolveEnvInJSON replaces "env:VAR_NAME" string values in JSON with actual

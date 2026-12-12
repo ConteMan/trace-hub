@@ -51,14 +51,11 @@ trace-hub 当前的目标不是成为一个通用数据平台，而是成为一�
 # 1. 安装前端依赖
 cd web/frontend && pnpm install && cd ../..
 
-# 2. 配置环境变量（GitHub connector 需要）
-export GITHUB_TOKEN=your_github_pat_here
-
-# 3. 启动后端（含 SQLite 自动建表）
+# 2. 启动后端（含 SQLite 自动建表）
 cd backend
 go run ./cmd/agent/
 
-# 4. 另一个终端，启动前端开发服务器
+# 3. 另一个终端，启动前端开发服务器
 cd web/frontend && pnpm dev
 ```
 
@@ -91,6 +88,14 @@ TRACE_HUB_DEV_PROXY_TARGET=http://127.0.0.1:18424 pnpm dev
 
 首次运行自动生成 `~/.trace-hub/config.yaml`，数据库在 `~/.trace-hub/data.db`。
 
+常见配置可以直接在 GUI 中完成：
+
+- Sources：按 descriptor 生成结构化表单，支持新增、编辑、启用、同步间隔和手动同步
+- Settings：管理后台同步开关、调度扫描间隔、日志级别、监听地址、监听端口和数据库路径
+- Diagnostics：查看同步记录、失败阶段、错误码、request_id 和 raw record
+
+`config_json` 仍是数据库中的存储格式，但普通使用路径不再需要手写 JSON。
+
 ```yaml
 server:
   host: 127.0.0.1
@@ -101,11 +106,12 @@ database:
 
 scheduler:
   enabled: true
+  poll_interval_seconds: 60
 
 sources:
   github:
     enabled: false
-    token: env:GITHUB_TOKEN   # 支持 env: 前缀读取环境变量
+    token: ""                 # 推荐在 GUI 的 Sources 中填写；也支持 env: 前缀
     username: YOUR_USERNAME
     per_page: 100
     interval_minutes: 60
@@ -148,12 +154,17 @@ sources:
 | GET | `/api/source-descriptors` | 列出所有数据源 descriptor |
 | GET | `/api/source-descriptors/:type` | 查看单个数据源 descriptor |
 | POST | `/api/source-descriptors/:type/validate` | 校验 source config_json |
+| GET | `/api/settings` | 查看 GUI 可管理设置 |
+| PATCH | `/api/settings` | 更新 GUI 可管理设置 |
 | GET | `/api/events` | 事件列表（分页，支持多维过滤） |
 | GET | `/api/events/:id` | 事件详情 |
+| GET | `/api/events/:id/detail` | 事件来源详情（source + raw record） |
 | GET | `/api/dashboard/summary` | 统计摘要（今日/7日事件数、Top sources/types） |
 | GET | `/api/dashboard/domains` | 热门域名（来自浏览器历史） |
 | GET | `/api/dashboard/recent` | 每种 event_type 最近 N 条事件 |
 | GET | `/api/sync-runs` | 同步运行历史 |
+| GET | `/api/sync-runs/:id` | 单条同步运行详情 |
+| GET | `/api/sync-runs/:id/raw-records` | 查看某次同步写入的原始记录 |
 | GET | `/api/raw-records/:id` | 原始采集记录详情 |
 
 所有 API 错误响应统一返回：
@@ -199,10 +210,12 @@ sources:
 
 ### 1. 添加 GitHub Stars 数据源
 
+推荐直接在 GUI 的 Sources 页面添加。若使用 API，也可以直接传入 token；`env:GITHUB_TOKEN` 仍作为高级用法保留。
+
 ```bash
 curl -X POST http://127.0.0.1:18423/api/sources \
   -H 'Content-Type: application/json' \
-  -d '{"type":"github_stars","name":"My GitHub Stars","enabled":true,"config_json":"{\"username\":\"YOUR_NAME\",\"token\":\"env:GITHUB_TOKEN\"}"}'
+  -d '{"type":"github_stars","name":"My GitHub Stars","enabled":true,"sync_interval_minutes":60,"config_json":"{\"username\":\"YOUR_NAME\",\"token\":\"your_github_pat_here\",\"per_page\":100}"}'
 ```
 
 ### 2. 手动触发同步

@@ -23,6 +23,12 @@
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
     <div v-if="error" class="error">{{ error }}</div>
 
+    <section v-if="!loading && (summary?.events_7d ?? 0) === 0" class="empty-panel">
+      <h2>{{ t('onboarding.title') }}</h2>
+      <p>{{ t('onboarding.body') }}</p>
+      <RouterLink class="btn-primary link-button" to="/sources">{{ t('onboarding.goSources') }}</RouterLink>
+    </section>
+
     <!-- Top domains -->
     <div v-if="domains.length" class="section">
       <h2 class="section-title">{{ t('overview.topDomains') }}</h2>
@@ -44,6 +50,7 @@
 
 <script setup lang="ts">
 import { onMounted, computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useDashboardStore } from '@/stores/dashboard'
 import RecentList from '@/components/dashboard/RecentList.vue'

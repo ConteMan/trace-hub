@@ -44,6 +44,13 @@ type RuntimeHints struct {
 	Troubleshooting []string `json:"troubleshooting,omitempty"`
 }
 
+// EventDescriptor declares the normalized events produced by a source.
+type EventDescriptor struct {
+	EventType  string `json:"event_type"`
+	ObjectType string `json:"object_type"`
+	Label      string `json:"label"`
+}
+
 // FieldDescriptor describes a single config field.
 type FieldDescriptor struct {
 	Name         string        `json:"name"`
@@ -66,15 +73,17 @@ type FieldDescriptor struct {
 
 // Descriptor is the machine-readable contract for a source type.
 type Descriptor struct {
-	Type               string            `json:"type"`
-	Name               string            `json:"name"`
-	Description        string            `json:"description"`
-	SupportedPlatforms []string          `json:"supported_platforms"`
-	Capabilities       Capabilities      `json:"capabilities"`
-	Fields             []FieldDescriptor `json:"fields"`
-	DefaultConfig      map[string]any    `json:"default_config,omitempty"`
-	ExampleConfig      map[string]any    `json:"example_config,omitempty"`
-	Runtime            RuntimeHints      `json:"runtime"`
+	Type                       string            `json:"type"`
+	Name                       string            `json:"name"`
+	Description                string            `json:"description"`
+	SupportedPlatforms         []string          `json:"supported_platforms"`
+	Capabilities               Capabilities      `json:"capabilities"`
+	Events                     []EventDescriptor `json:"events"`
+	DefaultSyncIntervalMinutes int               `json:"default_sync_interval_minutes"`
+	Fields                     []FieldDescriptor `json:"fields"`
+	DefaultConfig              map[string]any    `json:"default_config,omitempty"`
+	ExampleConfig              map[string]any    `json:"example_config,omitempty"`
+	Runtime                    RuntimeHints      `json:"runtime"`
 }
 
 // FieldError is a field-level validation error.

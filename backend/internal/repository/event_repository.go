@@ -25,6 +25,8 @@ type EventFilter struct {
 	Query      string
 	From       *time.Time
 	To         *time.Time
+	SortBy     string
+	SortDir    string
 	Page       int
 	PageSize   int
 }
@@ -36,6 +38,19 @@ type EventPage struct {
 	Total    int64
 }
 
+type EventCalendarFilter struct {
+	SourceType string
+	EventType  string
+	Query      string
+	From       *time.Time
+	To         *time.Time
+}
+
+type EventCalendarDay struct {
+	Date  string `gorm:"column:date" json:"date"`
+	Count int64  `gorm:"column:count" json:"count"`
+}
+
 func (r *EventRepository) List(f EventFilter) (*EventPage, error) {
 	if f.Page <= 0 {
 		f.Page = 1
@@ -44,8 +59,56 @@ func (r *EventRepository) List(f EventFilter) (*EventPage, error) {
 		f.PageSize = 20
 	}
 
-	q := r.db.Model(&model.Event{})
+	q := applyEventFilters(r.db.Model(&model.Event{}), EventCalendarFilter{
+		SourceType: f.SourceType,
+		EventType:  f.EventType,
+		Query:      f.Query,
+		From:       f.From,
+		To:         f.To,
+	})
 
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		return nil, err
+	}
+
+	var items []model.Event
+	offset := (f.Page - 1) * f.PageSize
+	if err := q.Order(eventOrderClause(f.SortBy, f.SortDir)).
+		Limit(f.PageSize).Offset(offset).
+		Find(&items).Error; err != nil {
+		return nil, err
+	}
+
+	return &EventPage{
+		Items:    items,
+		Page:     f.Page,
+		PageSize: f.PageSize,
+		Total:    total,
+	}, nil
+}
+
+func (r *EventRepository) Calendar(f EventCalendarFilter) ([]EventCalendarDay, error) {
+	now := time.Now().UTC()
+	if f.To == nil {
+		f.To = &now
+	}
+	if f.From == nil {
+		from := now.AddDate(0, 0, -364)
+		f.From = &from
+	}
+
+	q := applyEventFilters(r.db.Model(&model.Event{}), f)
+
+	var days []EventCalendarDay
+	err := q.Select("date(events.occurred_at, 'localtime') as date, count(*) as count").
+		Group("date(events.occurred_at, 'localtime')").
+		Order("date ASC").
+		Scan(&days).Error
+	return days, err
+}
+
+func applyEventFilters(q *gorm.DB, f EventCalendarFilter) *gorm.DB {
 	if f.SourceType != "" {
 		q = q.Joins("JOIN sources ON sources.id = events.source_id AND sources.deleted_at IS NULL").
 			Where("sources.type = ?", f.SourceType)
@@ -63,26 +126,20 @@ func (r *EventRepository) List(f EventFilter) (*EventPage, error) {
 	if f.To != nil {
 		q = q.Where("events.occurred_at <= ?", f.To)
 	}
+	return q
+}
 
-	var total int64
-	if err := q.Count(&total).Error; err != nil {
-		return nil, err
+func eventOrderClause(sortBy, sortDir string) string {
+	column := "events.occurred_at"
+	if sortBy == "created_at" {
+		column = "events.created_at"
 	}
 
-	var items []model.Event
-	offset := (f.Page - 1) * f.PageSize
-	if err := q.Order("events.occurred_at DESC").
-		Limit(f.PageSize).Offset(offset).
-		Find(&items).Error; err != nil {
-		return nil, err
+	direction := "DESC"
+	if sortDir == "asc" {
+		direction = "ASC"
 	}
-
-	return &EventPage{
-		Items:    items,
-		Page:     f.Page,
-		PageSize: f.PageSize,
-		Total:    total,
-	}, nil
+	return column + " " + direction
 }
 
 func (r *EventRepository) GetByID(id uint) (*model.Event, error) {

@@ -20,11 +20,12 @@ app:
 
 scheduler:
   enabled: true
+  poll_interval_seconds: 60
 
 sources:
   github:
     enabled: false
-    token: env:GITHUB_TOKEN
+    token: ""
     username: ""
     per_page: 100
     interval_minutes: 60
@@ -55,7 +56,7 @@ sources:
 
 // Load reads (and if needed creates) the config file, then unmarshals into Config.
 func Load() (*Config, error) {
-	cfgPath := configFilePath()
+	cfgPath := FilePath()
 
 	if err := ensureConfigFile(cfgPath); err != nil {
 		return nil, fmt.Errorf("ensure config file: %w", err)
@@ -80,7 +81,8 @@ func Load() (*Config, error) {
 	return &cfg, nil
 }
 
-func configFilePath() string {
+// FilePath returns the active config.yaml path.
+func FilePath() string {
 	if env := os.Getenv("TRACE_HUB_CONFIG"); env != "" {
 		return env
 	}

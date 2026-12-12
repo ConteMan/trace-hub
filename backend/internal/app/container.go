@@ -21,6 +21,7 @@ type Container struct {
 	EventHandler     *api.EventHandler
 	DashboardHandler *api.DashboardHandler
 	SyncHandler      *api.SyncHandler
+	SettingsHandler  *api.SettingsHandler
 	Scheduler        *scheduler.Scheduler
 }
 
@@ -37,6 +38,7 @@ func Wire(db *gorm.DB, cfg *config.Config) *Container {
 	syncSvc := service.NewSyncServiceWithRegistry(sourceRepo, eventRepo, rawRepo, syncRunRepo, registry)
 	dashSvc := service.NewDashboardService(eventRepo)
 	sourceSvc := service.NewSourceServiceWithRegistry(sourceRepo, registry)
+	settingsSvc := service.NewSettingsService(cfg)
 
 	// Register collectors + normalizers
 	syncSvc.Register(github.New(), github.NewNormalizer())
@@ -46,9 +48,10 @@ func Wire(db *gorm.DB, cfg *config.Config) *Container {
 
 	// Handlers
 	sourceH := api.NewSourceHandler(sourceSvc, syncSvc)
-	eventH := api.NewEventHandler(eventRepo)
+	eventH := api.NewEventHandler(eventRepo, sourceRepo, rawRepo)
 	dashH := api.NewDashboardHandler(dashSvc)
 	syncH := api.NewSyncHandler(syncRunRepo, rawRepo)
+	settingsH := api.NewSettingsHandler(settingsSvc)
 
 	// Scheduler
 	sched := scheduler.New(syncSvc, cfg)
@@ -58,6 +61,7 @@ func Wire(db *gorm.DB, cfg *config.Config) *Container {
 		EventHandler:     eventH,
 		DashboardHandler: dashH,
 		SyncHandler:      syncH,
+		SettingsHandler:  settingsH,
 		Scheduler:        sched,
 	}
 }

@@ -41,6 +41,7 @@ app:
 
 scheduler:
   enabled: false
+  poll_interval_seconds: 60
 
 sources:
   github:
@@ -158,7 +159,8 @@ echo "==> Capturing screenshots"
 capture_page "/" "overview.png"
 capture_page "/timeline" "timeline.png"
 capture_page "/sources" "sources.png"
-capture_page "/debug" "debug.png"
+capture_page "/diagnostics" "diagnostics.png"
+capture_page "/settings" "settings.png"
 
 cat >"$CHECKLIST_FILE" <<EOF
 # 自测截图检查清单
@@ -173,21 +175,35 @@ cat >"$CHECKLIST_FILE" <<EOF
 
 ## Timeline
 
-- 过滤栏包含来源、类型、搜索框
-- 时间线列表至少展示 1 条 \`visit\` 和 1 条 \`git_commit\`
-- 分页区域可见，布局无明显错位
+- sticky 工具栏包含标题、来源、类型、搜索框、时间范围、排序字段、排序方向和已显示/总数
+- 页面可见 Trace Hub Logo；侧边栏底部折叠、主题、语言、后端状态排版统一
+- Timeline 展示最近 365 天热力图，包含 Less/More 图例，点击日期应筛选到当天
+- 当前滚动日期 sticky 提示可见，滚动到其他日期后应替换
+- 时间线按日期分组，日期内按来源、类型、小时段分组展示活动流
+- 事件卡片至少展示 1 条 \`visit\` 和 1 条 \`git_commit\`
+- 事件卡片右上角时间标注为发生时间，详情区应展示入库时间
+- 自动加载哨兵显示“接近底部时会自动加载更多活动”或“已加载全部活动”
+- 来源和类型筛选应按 descriptor 联动，手动检查切换来源后类型选项会收窄
+- 主要下拉控件使用 Trace Hub 样式弹层，不再显示原生 select 展开样式
 
 ## Sources
 
 - 4 个数据源卡片均可见
 - 至少 1 个数据源展示失败状态和错误文案
-- “立即同步”“删除”按钮与启用开关样式正常
+- “立即同步”“编辑”“删除”按钮与启用开关样式正常
+- 页面包含结构化新增数据源入口，不依赖原始 JSON 作为唯一配置方式
 
-## Debug
+## Diagnostics
 
 - sync_runs 表格展示 success 与 failed 两类状态
-- failed 行错误文案可见
+- failed 行错误码、阶段或错误文案可见
+- 原始记录按钮可见
 - 原始记录查询输入框与按钮可见
+
+## Settings
+
+- 后台自动同步、调度扫描间隔、日志级别、监听地址、监听端口、数据库路径均可见
+- 启动期配置标注“需要重启生效”
 EOF
 
 echo "==> Selftest completed"

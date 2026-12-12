@@ -61,49 +61,53 @@ func BuildFixtureSet(now time.Time) FixtureSet {
 
 	sources := []model.Source{
 		{
-			ID:         1,
-			Type:       model.SourceTypeGitHubStars,
-			Name:       "GitHub Stars",
-			Enabled:    true,
-			ConfigJSON: `{"token":"env:GITHUB_TOKEN","username":"conteman","per_page":100}`,
-			LastSyncAt: timePtr(today1),
-			LastStatus: "success",
-			CreatedAt:  day5,
-			UpdatedAt:  today1,
+			ID:                  1,
+			Type:                model.SourceTypeGitHubStars,
+			Name:                "GitHub Stars",
+			Enabled:             true,
+			ConfigJSON:          `{"token":"env:GITHUB_TOKEN","username":"conteman","per_page":100}`,
+			SyncIntervalMinutes: 60,
+			LastSyncAt:          timePtr(today1),
+			LastStatus:          "success",
+			CreatedAt:           day5,
+			UpdatedAt:           today1,
 		},
 		{
-			ID:         2,
-			Type:       model.SourceTypeBrowserHistory,
-			Name:       "Chrome History",
-			Enabled:    true,
-			ConfigJSON: `{"browser":"chrome","profile":"Default","limit":200}`,
-			LastSyncAt: timePtr(today2),
-			LastStatus: "failed",
-			LastError:  "sample selftest error: history parsing fallback",
-			CreatedAt:  day5,
-			UpdatedAt:  today2,
+			ID:                  2,
+			Type:                model.SourceTypeBrowserHistory,
+			Name:                "Chrome History",
+			Enabled:             true,
+			ConfigJSON:          `{"browser":"chrome","profile":"Default","limit":200}`,
+			SyncIntervalMinutes: 30,
+			LastSyncAt:          timePtr(today2),
+			LastStatus:          "failed",
+			LastError:           "sample selftest error: history parsing fallback",
+			CreatedAt:           day5,
+			UpdatedAt:           today2,
 		},
 		{
-			ID:         3,
-			Type:       model.SourceTypeDownloads,
-			Name:       "Downloads Folder",
-			Enabled:    true,
-			ConfigJSON: `{"path":"~/Downloads","days":7,"limit":100}`,
-			LastSyncAt: timePtr(today2),
-			LastStatus: "success",
-			CreatedAt:  day5,
-			UpdatedAt:  today2,
+			ID:                  3,
+			Type:                model.SourceTypeDownloads,
+			Name:                "Downloads Folder",
+			Enabled:             true,
+			ConfigJSON:          `{"path":"~/Downloads","days":7,"limit":100}`,
+			SyncIntervalMinutes: 60,
+			LastSyncAt:          timePtr(today2),
+			LastStatus:          "success",
+			CreatedAt:           day5,
+			UpdatedAt:           today2,
 		},
 		{
-			ID:         4,
-			Type:       model.SourceTypeGitActivity,
-			Name:       "Workspace Git",
-			Enabled:    true,
-			ConfigJSON: `{"roots":["~/Projects"],"max_repos":50,"max_commits_per_repo":20}`,
-			LastSyncAt: timePtr(today1),
-			LastStatus: "success",
-			CreatedAt:  day5,
-			UpdatedAt:  today1,
+			ID:                  4,
+			Type:                model.SourceTypeGitActivity,
+			Name:                "Workspace Git",
+			Enabled:             true,
+			ConfigJSON:          `{"roots":["~/Projects"],"max_repos":50,"max_commits_per_repo":20}`,
+			SyncIntervalMinutes: 30,
+			LastSyncAt:          timePtr(today1),
+			LastStatus:          "success",
+			CreatedAt:           day5,
+			UpdatedAt:           today1,
 		},
 	}
 
@@ -119,17 +123,17 @@ func BuildFixtureSet(now time.Time) FixtureSet {
 	}
 
 	rawRecords := []model.RawRecord{
-		{ID: raw1ID, SourceID: 1, ExternalID: "conteman/trace-hub", PayloadJSON: raw1Payload, FetchedAt: today1, CreatedAt: today1},
-		{ID: raw2ID, SourceID: 2, ExternalID: "visit-issue-7", PayloadJSON: raw2Payload, FetchedAt: today2, CreatedAt: today2},
-		{ID: raw3ID, SourceID: 3, ExternalID: "trace-hub-spec.pdf", PayloadJSON: raw3Payload, FetchedAt: today2, CreatedAt: today2},
+		{ID: raw1ID, SourceID: 1, SyncRunID: uintPtr(2001), ExternalID: "conteman/trace-hub", PayloadJSON: raw1Payload, FetchedAt: today1, CreatedAt: today1},
+		{ID: raw2ID, SourceID: 2, SyncRunID: uintPtr(2002), ExternalID: "visit-issue-7", PayloadJSON: raw2Payload, FetchedAt: today2, CreatedAt: today2},
+		{ID: raw3ID, SourceID: 3, SyncRunID: uintPtr(2003), ExternalID: "trace-hub-spec.pdf", PayloadJSON: raw3Payload, FetchedAt: today2, CreatedAt: today2},
 	}
 
 	syncRuns := []model.SyncRun{
-		{ID: 2001, SourceID: 1, Status: "success", StartedAt: today1.Add(-20 * time.Second), FinishedAt: timePtr(today1), ItemsFetched: 2, ItemsWritten: 2, CreatedAt: today1},
-		{ID: 2002, SourceID: 2, Status: "failed", StartedAt: today2.Add(-30 * time.Second), FinishedAt: timePtr(today2), ItemsFetched: 3, ItemsWritten: 2, ErrorMessage: "sample selftest error: history parsing fallback", CreatedAt: today2},
-		{ID: 2003, SourceID: 3, Status: "success", StartedAt: today2.Add(-10 * time.Second), FinishedAt: timePtr(today2), ItemsFetched: 1, ItemsWritten: 1, CreatedAt: today2},
-		{ID: 2004, SourceID: 4, Status: "success", StartedAt: day5.Add(-10 * time.Second), FinishedAt: timePtr(day5), ItemsFetched: 1, ItemsWritten: 1, CreatedAt: day5},
-		{ID: 2005, SourceID: 4, Status: "success", StartedAt: today1.Add(-5 * time.Second), FinishedAt: timePtr(today1), ItemsFetched: 1, ItemsWritten: 1, CreatedAt: today1},
+		{ID: 2001, SourceID: 1, Status: "success", Trigger: "manual", RequestID: "selftest-github", StartedAt: today1.Add(-20 * time.Second), FinishedAt: timePtr(today1), ItemsFetched: 2, ItemsWritten: 2, CreatedAt: today1},
+		{ID: 2002, SourceID: 2, Status: "failed", Trigger: "scheduler", RequestID: "selftest-browser", StartedAt: today2.Add(-30 * time.Second), FinishedAt: timePtr(today2), ItemsFetched: 3, ItemsWritten: 2, ErrorCode: "collect_failed", ErrorPhase: "collect", ErrorMessage: "sample selftest error: history parsing fallback", CreatedAt: today2},
+		{ID: 2003, SourceID: 3, Status: "success", Trigger: "manual", RequestID: "selftest-downloads", StartedAt: today2.Add(-10 * time.Second), FinishedAt: timePtr(today2), ItemsFetched: 1, ItemsWritten: 1, CreatedAt: today2},
+		{ID: 2004, SourceID: 4, Status: "success", Trigger: "scheduler", StartedAt: day5.Add(-10 * time.Second), FinishedAt: timePtr(day5), ItemsFetched: 1, ItemsWritten: 1, CreatedAt: day5},
+		{ID: 2005, SourceID: 4, Status: "success", Trigger: "manual", RequestID: "selftest-git", StartedAt: today1.Add(-5 * time.Second), FinishedAt: timePtr(today1), ItemsFetched: 1, ItemsWritten: 1, CreatedAt: today1},
 	}
 
 	return FixtureSet{
@@ -248,4 +252,8 @@ func mustJSON(v any) string {
 func timePtr(v time.Time) *time.Time {
 	t := v.UTC()
 	return &t
+}
+
+func uintPtr(v uint) *uint {
+	return &v
 }

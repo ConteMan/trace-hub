@@ -20,14 +20,11 @@ cd trace-hub
 # 2. 安装前端依赖
 cd web/frontend && pnpm install && cd ../..
 
-# 3. 配置环境变量（GitHub connector 需要）
-export GITHUB_TOKEN=ghp_your_token_here
-
-# 4. 启动后端（首次运行自动创建 ~/.trace-hub/config.yaml 和 data.db）
+# 3. 启动后端（首次运行自动创建 ~/.trace-hub/config.yaml 和 data.db）
 cd backend
 go run ./cmd/agent/
 
-# 5. 另开终端，启动前端开发服务器（含 /api proxy）
+# 4. 另开终端，启动前端开发服务器（含 /api proxy）
 cd web/frontend && pnpm dev
 ```
 
@@ -59,7 +56,7 @@ TRACE_HUB_DEV_PROXY_TARGET=http://127.0.0.1:18424 pnpm dev
 
 | 变量 | 说明 | 必须 |
 | :--- | :--- | :--- |
-| `GITHUB_TOKEN` | GitHub Personal Access Token（classic，需要 `user` scope） | GitHub connector 启用时必须 |
+| `GITHUB_TOKEN` | GitHub Personal Access Token（classic，需要 `user` scope），仅当 GitHub source 使用 `env:GITHUB_TOKEN` 时需要 | 否 |
 | `TRACE_HUB_CONFIG` | 自定义 config.yaml 路径（默认 `~/.trace-hub/config.yaml`） | 否 |
 | `TRACE_HUB_LOG_LEVEL` | 日志级别：`debug`/`info`/`warn`/`error`（默认 `info`） | 否 |
 | `TRACE_HUB_PORT_FALLBACK_ATTEMPTS` | 端口占用时最多向后尝试多少个递增端口（默认 10） | 否 |
@@ -84,11 +81,12 @@ app:
 
 scheduler:
   enabled: true
+  poll_interval_seconds: 60
 
 sources:
   github:
     enabled: false
-    token: env:GITHUB_TOKEN
+    token: ""
     username: ""
     interval_minutes: 60
 
@@ -113,6 +111,12 @@ sources:
     max_commits_per_repo: 20
     interval_minutes: 30
 ```
+
+常见配置现在也可以在 GUI 中完成：
+
+- Sources：新增、编辑、启用、同步间隔和手动同步
+- Settings：后台同步开关、调度扫描间隔、日志级别、监听地址、监听端口、数据库路径
+- Diagnostics：同步失败、错误阶段、request_id 和 raw record 排查
 
 ---
 
@@ -195,7 +199,7 @@ cd web/frontend && pnpm lint
 
 ### GitHub API 报 403
 
-检查 `GITHUB_TOKEN` 是否有效，以及是否具有 `user` scope（starred list 接口需要认证才能获取完整数据）。
+检查 Sources 页面中填写的 GitHub Token 是否有效，以及是否具有 `user` scope（starred list 接口需要认证才能获取完整数据）。若使用 `env:GITHUB_TOKEN`，再检查环境变量是否已设置。
 
 ### SQLite 报 "database is locked"
 

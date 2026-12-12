@@ -133,6 +133,32 @@ func TestSourceHandler_CreateRejectsInvalidConfig(t *testing.T) {
 	}
 }
 
+func TestSourceHandler_CreateAppliesDefaultSyncInterval(t *testing.T) {
+	r, db := setupSourceTestRouter(t)
+
+	body, _ := json.Marshal(map[string]any{
+		"type":        model.SourceTypeDownloads,
+		"name":        "Downloads",
+		"config_json": `{"path":"~/Downloads"}`,
+	})
+	req, _ := http.NewRequest(http.MethodPost, "/api/sources", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201, body=%s", w.Code, w.Body.String())
+	}
+
+	var src model.Source
+	if err := db.First(&src).Error; err != nil {
+		t.Fatalf("get source: %v", err)
+	}
+	if src.SyncIntervalMinutes != 60 {
+		t.Fatalf("sync_interval_minutes = %d, want 60", src.SyncIntervalMinutes)
+	}
+}
+
 func TestSourceHandler_ValidateDescriptor(t *testing.T) {
 	r, _ := setupSourceTestRouter(t)
 

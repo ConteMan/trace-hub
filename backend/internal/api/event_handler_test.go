@@ -28,10 +28,13 @@ func setupTestRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
 	}
 
 	eventRepo := repository.NewEventRepository(db)
-	h := NewEventHandler(eventRepo)
+	sourceRepo := repository.NewSourceRepository(db)
+	rawRepo := repository.NewRawRecordRepository(db)
+	h := NewEventHandler(eventRepo, sourceRepo, rawRepo)
 
 	r := gin.New()
 	r.GET("/api/events", h.List)
+	r.GET("/api/events/calendar", h.Calendar)
 	r.GET("/api/events/:id", h.GetByID)
 
 	return r, db
@@ -62,6 +65,90 @@ func TestEventHandler_List(t *testing.T) {
 	body := w.Body.String()
 	if !containsStr(body, `"total":3`) {
 		t.Fatalf("expected total:3 in body, got: %s", body)
+	}
+}
+
+func TestEventHandler_ListSortParams(t *testing.T) {
+	r, db := setupTestRouter(t)
+
+	now := time.Date(2026, 5, 31, 12, 0, 0, 0, time.UTC)
+	db.Create(&model.Event{
+		SourceID:    1,
+		EventType:   "visit",
+		ObjectType:  "webpage",
+		OccurredAt:  now.Add(-1 * time.Hour),
+		CreatedAt:   now.Add(2 * time.Hour),
+		Fingerprint: "fp-handler-sort-a",
+		Title:       "created newest",
+	})
+	db.Create(&model.Event{
+		SourceID:    1,
+		EventType:   "visit",
+		ObjectType:  "webpage",
+		OccurredAt:  now,
+		CreatedAt:   now.Add(1 * time.Hour),
+		Fingerprint: "fp-handler-sort-b",
+		Title:       "created oldest",
+	})
+
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("GET", "/api/events?page=1&page_size=10&sort_by=created_at&sort_dir=asc", nil)
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var payload struct {
+		Items []model.Event `json:"items"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if len(payload.Items) != 2 || payload.Items[0].Title != "created oldest" {
+		t.Fatalf("items = %#v, want created_at asc order", payload.Items)
+	}
+}
+
+func TestEventHandler_Calendar(t *testing.T) {
+	r, db := setupTestRouter(t)
+
+	source := model.Source{Type: "browser_history", Name: "Chrome", Enabled: true}
+	if err := db.Create(&source).Error; err != nil {
+		t.Fatalf("create source: %v", err)
+	}
+	when := time.Date(2026, 5, 31, 9, 0, 0, 0, time.UTC)
+	db.Create(&model.Event{
+		SourceID:    source.ID,
+		EventType:   "visit",
+		ObjectType:  "webpage",
+		OccurredAt:  when,
+		Fingerprint: "fp-handler-cal-a",
+		Title:       "Trace Hub",
+	})
+	db.Create(&model.Event{
+		SourceID:    source.ID,
+		EventType:   "visit",
+		ObjectType:  "webpage",
+		OccurredAt:  when.Add(1 * time.Hour),
+		Fingerprint: "fp-handler-cal-b",
+		Title:       "Trace Hub Docs",
+	})
+
+	from := "2026-05-31T00:00:00Z"
+	to := "2026-05-31T23:59:59Z"
+	w := httptest.NewRecorder()
+	req, _ := http.NewRequest("GET", "/api/events/calendar?from="+from+"&to="+to+"&source_type=browser_history&event_type=visit&q=Trace", nil)
+	r.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var payload []repository.EventCalendarDay
+	if err := json.Unmarshal(w.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if len(payload) != 1 || payload[0].Date != "2026-05-31" || payload[0].Count != 2 {
+		t.Fatalf("payload = %#v, want one day count 2", payload)
 	}
 }
 

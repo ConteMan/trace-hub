@@ -27,6 +27,10 @@ func NewRegistry() *Registry {
 					RequiresLocalPath:     false,
 					HasDefaultConfig:      true,
 				},
+				Events: []EventDescriptor{
+					{EventType: "star", ObjectType: "repo", Label: "Repo Star"},
+				},
+				DefaultSyncIntervalMinutes: 60,
 				Fields: []FieldDescriptor{
 					{
 						Name:         "username",
@@ -41,14 +45,14 @@ func NewRegistry() *Registry {
 					{
 						Name:         "token",
 						Label:        "GitHub Token",
-						Description:  "建议使用 env: 前缀引用环境变量，避免把真实 token 写入数据库。",
+						Description:  "可直接在 GUI 中填写 token；也支持 env: 前缀引用环境变量。",
 						Type:         FieldTypeString,
 						Control:      ControlSecret,
+						Required:     true,
 						Sensitive:    true,
 						AllowEnv:     true,
-						Placeholder:  "env:GITHUB_TOKEN",
-						DefaultValue: "env:GITHUB_TOKEN",
-						ExampleValue: "env:GITHUB_TOKEN",
+						Placeholder:  "ghp_your_token_here 或 env:GITHUB_TOKEN",
+						ExampleValue: "ghp_your_token_here",
 					},
 					{
 						Name:         "per_page",
@@ -64,17 +68,16 @@ func NewRegistry() *Registry {
 					},
 				},
 				DefaultConfig: map[string]any{
-					"token":    "env:GITHUB_TOKEN",
 					"per_page": 100,
 				},
 				ExampleConfig: map[string]any{
 					"username": "conteman",
-					"token":    "env:GITHUB_TOKEN",
+					"token":    "ghp_your_token_here",
 					"per_page": 100,
 				},
 				Runtime: RuntimeHints{
 					Prerequisites: []string{
-						"设置可用的 GITHUB_TOKEN 环境变量。",
+						"在 GUI 中填写可用的 GitHub Token，或使用 env:GITHUB_TOKEN 引用环境变量。",
 						"确认 username 对应账号存在且可访问。",
 					},
 					CommonFailures: []string{
@@ -82,7 +85,7 @@ func NewRegistry() *Registry {
 						"username 为空时无法构造 starred 请求。",
 					},
 					Troubleshooting: []string{
-						"优先用 env:GITHUB_TOKEN，而不是把 token 明文写入 config_json。",
+						"如果不想把 token 存入本地 SQLite，可填写 env:GITHUB_TOKEN。",
 						"若命中速率限制，先检查 token scope 和登录状态。",
 					},
 				},
@@ -98,6 +101,10 @@ func NewRegistry() *Registry {
 					RequiresLocalPath:     true,
 					HasDefaultConfig:      true,
 				},
+				Events: []EventDescriptor{
+					{EventType: "visit", ObjectType: "webpage", Label: "Web Visit"},
+				},
+				DefaultSyncIntervalMinutes: 30,
 				Fields: []FieldDescriptor{
 					{
 						Name:         "browser",
@@ -180,6 +187,10 @@ func NewRegistry() *Registry {
 					RequiresLocalPath:     true,
 					HasDefaultConfig:      true,
 				},
+				Events: []EventDescriptor{
+					{EventType: "download", ObjectType: "file", Label: "File Download"},
+				},
+				DefaultSyncIntervalMinutes: 60,
 				Fields: []FieldDescriptor{
 					{
 						Name:         "path",
@@ -248,6 +259,10 @@ func NewRegistry() *Registry {
 					RequiresLocalPath:     true,
 					HasDefaultConfig:      true,
 				},
+				Events: []EventDescriptor{
+					{EventType: "git_commit", ObjectType: "commit", Label: "Git Commit"},
+				},
+				DefaultSyncIntervalMinutes: 30,
 				Fields: []FieldDescriptor{
 					{
 						Name:         "roots",
@@ -327,6 +342,15 @@ func (r *Registry) List() []Descriptor {
 func (r *Registry) Get(sourceType string) (Descriptor, bool) {
 	descriptor, ok := r.descriptors[sourceType]
 	return descriptor, ok
+}
+
+// DefaultSyncIntervalMinutes returns the descriptor interval fallback.
+func (r *Registry) DefaultSyncIntervalMinutes(sourceType string) int {
+	descriptor, ok := r.Get(sourceType)
+	if !ok || descriptor.DefaultSyncIntervalMinutes <= 0 {
+		return 60
+	}
+	return descriptor.DefaultSyncIntervalMinutes
 }
 
 // Validate parses and validates raw config_json for a source type.

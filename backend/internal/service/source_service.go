@@ -16,10 +16,11 @@ type SourceService struct {
 }
 
 type SourcePatch struct {
-	Type       *string
-	Name       *string
-	Enabled    *bool
-	ConfigJSON *string
+	Type                *string
+	Name                *string
+	Enabled             *bool
+	ConfigJSON          *string
+	SyncIntervalMinutes *int
 }
 
 func NewSourceService(repo *repository.SourceRepository) *SourceService {
@@ -71,8 +72,11 @@ func (s *SourceService) Patch(ctx context.Context, id uint, patch SourcePatch) (
 	if patch.ConfigJSON != nil {
 		candidate.ConfigJSON = *patch.ConfigJSON
 	}
+	if patch.SyncIntervalMinutes != nil {
+		candidate.SyncIntervalMinutes = *patch.SyncIntervalMinutes
+	}
 
-	if patch.Type != nil || patch.Name != nil || patch.ConfigJSON != nil {
+	if patch.Type != nil || patch.Name != nil || patch.ConfigJSON != nil || patch.SyncIntervalMinutes != nil {
 		if err := s.prepareSource(&candidate); err != nil {
 			return nil, err
 		}
@@ -90,6 +94,9 @@ func (s *SourceService) Patch(ctx context.Context, id uint, patch SourcePatch) (
 	}
 	if patch.ConfigJSON != nil || patch.Type != nil {
 		updates["config_json"] = candidate.ConfigJSON
+	}
+	if patch.SyncIntervalMinutes != nil || patch.Type != nil {
+		updates["sync_interval_minutes"] = candidate.SyncIntervalMinutes
 	}
 
 	if len(updates) == 0 {
@@ -138,6 +145,17 @@ func (s *SourceService) prepareSource(src *model.Source) error {
 	result, err := s.registry.Validate(src.Type, src.ConfigJSON)
 	if err != nil {
 		return err
+	}
+	if src.SyncIntervalMinutes <= 0 {
+		src.SyncIntervalMinutes = s.registry.DefaultSyncIntervalMinutes(src.Type)
+	}
+	if src.SyncIntervalMinutes < 1 {
+		return &sourceconfig.ValidationError{
+			Code: "validation_failed",
+			FieldErrors: []sourceconfig.FieldError{
+				{Field: "sync_interval_minutes", Code: "min_value", Meta: map[string]any{"min": 1}},
+			},
+		}
 	}
 	src.ConfigJSON = result.NormalizedJSON
 	return nil

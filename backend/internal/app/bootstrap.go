@@ -59,6 +59,7 @@ func Run() error {
 		container.EventHandler,
 		container.DashboardHandler,
 		container.SyncHandler,
+		container.SettingsHandler,
 		distDir,
 	)
 

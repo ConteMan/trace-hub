@@ -21,7 +21,7 @@ func TestRegistryValidateAppliesDefaults(t *testing.T) {
 func TestRegistryValidateRequiresDeclaredFields(t *testing.T) {
 	registry := NewRegistry()
 
-	_, err := registry.Validate("github_stars", `{"username":"conteman","unknown":true}`)
+	_, err := registry.Validate("github_stars", `{"username":"conteman","token":"ghp_test","unknown":true}`)
 	if err == nil {
 		t.Fatal("expected validation error")
 	}

@@ -21,7 +21,7 @@
 2. 使用隔离配置启动单进程服务，并在端口被占用时自动探测实际监听地址
 3. 向隔离数据库写入固定夹具数据
 4. 对核心 API 执行 smoke 校验并输出 `report.json`
-5. 截取 Overview、Timeline、Sources、Debug 四个页面
+5. 截取 Overview、Timeline、Sources、Diagnostics、Settings 五个页面
 6. 生成截图检查清单
 
 ## 自测产物
@@ -42,6 +42,8 @@ artifacts/selftest/<timestamp>/
 2. 再到 `logs/backend.log` 中搜索该 `request_id`
 3. 若接口通过但页面异常，再查看 `screenshots/` 和 `checklist.md`
 4. 若服务未启动成功，优先检查 `logs/backend.log` 的启动阶段输出
+
+截图检查应重点确认默认主题下布局正常；Timeline 需确认 sticky 工具栏、已显示/总数、热力图、当前日期提示、日内分组、时间范围与排序筛选、自动加载完成状态可见。浅色主题、侧边栏折叠、热力图点击跳转和来源/类型联动属于交互状态，功能完成时需额外手动切换确认。
 
 ## 端口说明
 
